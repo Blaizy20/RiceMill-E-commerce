@@ -11,15 +11,15 @@ if ($order === null) {
     $store = load_store();
     $order = $store['orders'][0] ?? [
         'id' => 'ORD-00000',
-        'summary' => '1x Jasmine (5kg)',
-        'total' => 'PHP 310',
+        'summary' => '1x Trishia Super Sinandomeng (5kg)',
+        'total' => 'PHP 290',
         'status' => 'Order placed',
-        'firstProductId' => 'jasmine',
+        'firstProductId' => 'super_sinandomeng',
         'firstSizeKg' => 5,
     ];
 }
 
-$firstProduct = get_product_by_id((string) ($order['firstProductId'] ?? 'jasmine'));
+$firstProduct = get_product_by_id((string) ($order['firstProductId'] ?? 'super_sinandomeng'));
 $statusMap = [
     'Order placed' => 0,
     'Milled and packed' => 1,

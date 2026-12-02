@@ -12,7 +12,7 @@ $defaultSize = 5;
 ?>
 
 <section class="container">
-  <h1 class="section-title">Rice Mill Shop</h1>
+  <h1 class="section-title"><?= h(SITE_NAME) ?> Shop</h1>
   <p class="section-sub">Select a sack weight to preview scale and bulk pricing, inspect the grain multimedia page, or pour into your cart.</p>
 
   <div id="shop-products-grid" class="grid-3" data-media="Product Grid - macro grain video previews, scaled sack visuals, and pour sound">

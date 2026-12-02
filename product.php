@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/includes/config.php';
 
-$requestedId = isset($_GET['id']) ? (string) $_GET['id'] : 'jasmine';
+$requestedId = isset($_GET['id']) ? (string) $_GET['id'] : 'super_sinandomeng';
 $product = get_product_by_id($requestedId);
 $dish = get_dish_by_id($product['dishId']);
 
 $activePage = 'product';
-$pageTitle = $product['name'] . ' Rice';
+$pageTitle = $product['name'];
 $pageScript = 'product.js';
 $extraClientData = [
     'activeProduct' => $product,
@@ -31,7 +31,7 @@ require_once __DIR__ . '/includes/header.php';
     <div class="kitchen-layout">
       <div id="prod-header-visual-slot"></div>
       <div>
-        <h1 class="section-title" id="prod-title"><?= h($product['name']) ?> Rice</h1>
+        <h1 class="section-title" id="prod-title"><?= h($product['name']) ?></h1>
         <p class="stack-sm"><span class="tag" id="prod-bestfor-tag">Best for: <?= h($product['bestFor']) ?></span></p>
         <p id="prod-desc" class="text-muted stack-md"><?= h($product['description']) ?></p>
 

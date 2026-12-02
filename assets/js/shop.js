@@ -1,12 +1,12 @@
 /* Shop Page Controller: Dynamic Sack Scaling, Lazy Grain Preview Hydration & Cart Actions */
 (function (global) {
   const selectedShopSizes = {
-    jasmine: 5,
-    premium_white: 5,
-    brown: 5,
-    red: 5,
-    black: 5,
-    malagkit: 5
+    super_sinandomeng: 5,
+    arroz_pandan: 5,
+    buko_pandan: 5,
+    alliah_jade: 5,
+    trishia_premium: 5,
+    jasmine_denorado: 5
   };
 
   function getProducts() {

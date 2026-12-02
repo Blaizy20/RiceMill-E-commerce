@@ -1,6 +1,6 @@
 /* Product Page Controller: Size Switcher, Cook Clip, Mini Pot, Drag Comparison, Timeline & Miller */
 (function (global) {
-  let activeProductId = "jasmine";
+  let activeProductId = "super_sinandomeng";
   let activeProductSizeKg = 5;
   let prodMiniCups = 2;
   let prodMiniTexture = "Fluffy";
@@ -36,7 +36,7 @@
       {
         step: "Step 1",
         title: "Farm",
-        sub: "Partner Plots, Nueva Ecija - Oct 02",
+        sub: "Partner Plots, Bulacan & Nueva Ecija - Oct 02",
         vType: "farm",
         vOpts: { ratio: "16x9", mediaKey: "farm", mediaNote: "Sample visual - will be replaced with partner farm field photo" }
       },
@@ -50,14 +50,14 @@
       {
         step: "Step 3",
         title: "Milling",
-        sub: "Single-pass rubber roll - Oct 18",
+        sub: "Jhosz Rice Mill, San Juan, Balagtas, Bulacan - Oct 18",
         vType: "mill",
         vOpts: { ratio: "16x9", mediaKey: "mill", mediaNote: "Sample visual - will be replaced with mill interior machinery photo" }
       },
       {
         step: "Step 4",
         title: "Packing",
-        sub: "Sealed batch lot #RM-204 - Oct 19",
+        sub: "Sealed batch lot #JRM-204 - Oct 19",
         vType: "sack",
         vOpts: { variety: activeProductId, sizeKg: activeProductSizeKg, ratio: "16x9", mediaKey: "sack-" + activeProductId, mediaNote: "Sample visual - will be replaced with stamped batch sack photo" }
       }

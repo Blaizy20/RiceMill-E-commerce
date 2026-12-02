@@ -26,7 +26,7 @@
   function mountConfirmation() {
     const data = global.RICEMILL_DATA || {};
     const conf = data.confirmation || {
-      firstProductId: "jasmine",
+      firstProductId: "super_sinandomeng",
       firstSizeKg: 5,
       dishId: "sinangag",
       initialStep: 0

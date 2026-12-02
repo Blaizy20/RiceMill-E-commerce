@@ -88,7 +88,7 @@
     const texAdj = data.textureAdjust || { Fluffy: 0, Soft: 0.15, Sticky: -0.1 };
     const cupMl = data.cupMl || 240;
 
-    const baseObj = ratios[productId] || ratios.jasmine || { ratio: 1.25, cookMinutes: 18 };
+    const baseObj = ratios[productId] || ratios.super_sinandomeng || { ratio: 1.25, cookMinutes: 18 };
     const adj = typeof texAdj[texture] === "number" ? texAdj[texture] : 0;
     const ratio = Number((baseObj.ratio + adj).toFixed(2));
     const waterCups = Number((cups * ratio).toFixed(2));

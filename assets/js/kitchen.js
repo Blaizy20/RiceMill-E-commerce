@@ -28,7 +28,7 @@
 
   function updateKitchenCalc() {
     const sel = document.getElementById("kitchen-variety-select");
-    const prodId = (sel && sel.value) || "jasmine";
+    const prodId = (sel && sel.value) || "super_sinandomeng";
     const products = getProducts();
     const prod = products.find(function (p) { return p.id === prodId; }) || products[0];
     const calc = global.computeWater(prodId, kitchenCups, kitchenTexture);
@@ -58,7 +58,7 @@
     clearKitchenTimers();
 
     const sel = document.getElementById("kitchen-variety-select");
-    const prodId = (sel && sel.value) || "jasmine";
+    const prodId = (sel && sel.value) || "super_sinandomeng";
     const calc = global.computeWater(prodId, kitchenCups, kitchenTexture);
     const potHolder = document.getElementById("kitchen-pot-holder");
     const timerReadout = document.getElementById("kitchen-timer-readout");

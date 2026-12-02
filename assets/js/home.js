@@ -51,10 +51,10 @@
     if (redirectSackSlot) {
       redirectSackSlot.innerHTML = "";
       redirectSackSlot.appendChild(global.makeVisual("sack", {
-        variety: "jasmine",
+        variety: "super_sinandomeng",
         sizeKg: 25,
         ratio: "4x3",
-        mediaKey: "sack-jasmine"
+        mediaKey: "sack-super_sinandomeng"
       }));
     }
   }

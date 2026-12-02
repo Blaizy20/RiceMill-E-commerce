@@ -7,39 +7,39 @@ function get_default_store(): array
 {
     return [
         'inventory' => [
-            ['id' => 'jasmine', 'name' => 'Jasmine', 'stock' => 42],
-            ['id' => 'premium_white', 'name' => 'Premium White', 'stock' => 58],
-            ['id' => 'brown', 'name' => 'Brown', 'stock' => 16],
-            ['id' => 'red', 'name' => 'Red', 'stock' => 12],
-            ['id' => 'black', 'name' => 'Black', 'stock' => 9],
-            ['id' => 'malagkit', 'name' => 'Malagkit', 'stock' => 27],
+            ['id' => 'super_sinandomeng', 'name' => 'Trishia Super Sinandomeng', 'stock' => 48],
+            ['id' => 'arroz_pandan', 'name' => 'Trishia Arroz Pandan', 'stock' => 36],
+            ['id' => 'buko_pandan', 'name' => 'Trishia Buko Pandan', 'stock' => 24],
+            ['id' => 'alliah_jade', 'name' => 'Alliah Jade Well Milled', 'stock' => 62],
+            ['id' => 'trishia_premium', 'name' => 'Trishia Premium Rice', 'stock' => 15],
+            ['id' => 'jasmine_denorado', 'name' => 'Jasmine Denorado', 'stock' => 11],
         ],
         'orders' => [
             [
                 'id' => 'ORD-39104',
-                'summary' => '2x Jasmine (5kg), 1x Malagkit (1kg)',
-                'total' => 'PHP 690',
+                'summary' => '2x Trishia Super Sinandomeng (5kg), 1x Trishia Buko Pandan (5kg)',
+                'total' => 'PHP 900',
                 'status' => 'Milled and packed',
-                'firstProductId' => 'jasmine',
+                'firstProductId' => 'super_sinandomeng',
                 'firstSizeKg' => 5,
                 'createdAt' => '2026-11-14 09:15',
             ],
             [
                 'id' => 'ORD-38921',
-                'summary' => '1x Brown (10kg)',
-                'total' => 'PHP 646',
+                'summary' => '1x Alliah Jade Well Milled (25kg)',
+                'total' => 'PHP 1215',
                 'status' => 'Out for delivery',
-                'firstProductId' => 'brown',
-                'firstSizeKg' => 10,
+                'firstProductId' => 'alliah_jade',
+                'firstSizeKg' => 25,
                 'createdAt' => '2026-11-13 15:40',
             ],
             [
                 'id' => 'ORD-38410',
-                'summary' => '1x Black (5kg), 1x Red (5kg)',
-                'total' => 'PHP 815',
+                'summary' => '1x Trishia Arroz Pandan (10kg), 1x Jasmine Denorado (5kg)',
+                'total' => 'PHP 919',
                 'status' => 'Delivered',
-                'firstProductId' => 'black',
-                'firstSizeKg' => 5,
+                'firstProductId' => 'arroz_pandan',
+                'firstSizeKg' => 10,
                 'createdAt' => '2026-11-12 11:05',
             ],
         ],
@@ -120,8 +120,13 @@ function load_store(): array
     }
 
     $defaults = get_default_store();
+    $defaultIds = array_column($defaults['inventory'], 'id');
+    $loadedInv = isset($decoded['inventory']) && is_array($decoded['inventory']) ? $decoded['inventory'] : $defaults['inventory'];
+    $loadedIds = array_column($loadedInv, 'id');
+    $inventoryMatchesCatalog = count($loadedIds) === count($defaultIds) && count(array_diff($defaultIds, $loadedIds)) === 0;
+
     return [
-        'inventory' => isset($decoded['inventory']) && is_array($decoded['inventory']) ? $decoded['inventory'] : $defaults['inventory'],
+        'inventory' => $inventoryMatchesCatalog ? $loadedInv : $defaults['inventory'],
         'orders' => isset($decoded['orders']) && is_array($decoded['orders']) ? $decoded['orders'] : $defaults['orders'],
         'mediaAssets' => isset($decoded['mediaAssets']) && is_array($decoded['mediaAssets']) ? $decoded['mediaAssets'] : $defaults['mediaAssets'],
     ];

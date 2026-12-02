@@ -25,7 +25,7 @@ require_once __DIR__ . '/includes/header.php';
   </div>
   <div id="home-varieties-grid" class="grid-6" data-media="Sample visuals - each sack graphic will be replaced with studio sack photography">
     <?php foreach ($PRODUCTS as $prod): ?>
-      <a href="product.php?id=<?= rawurlencode($prod['id']) ?>" class="card variety-mini-card" aria-label="Inspect <?= h($prod['name']) ?> rice">
+      <a href="product.php?id=<?= rawurlencode($prod['id']) ?>" class="card variety-mini-card" aria-label="Inspect <?= h($prod['name']) ?>">
         <div data-home-sack-variety="<?= h($prod['id']) ?>" data-home-sack-name="<?= h($prod['name']) ?>"></div>
         <strong class="variety-mini-name"><?= h($prod['name']) ?></strong>
         <span class="tag">Best for: <?= h($prod['bestFor']) ?></span>

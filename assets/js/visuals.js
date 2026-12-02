@@ -33,71 +33,71 @@
   }
 
   const VARIETY_STYLES = {
-    jasmine: {
-      label: "JASMINE",
-      sackBase: "#f5eedc",
-      sackDark: "#d8ccb0",
-      sackHighlight: "#fffdf7",
-      band: "#4f7a5a",
+    super_sinandomeng: {
+      label: "SUPER SINANDOMENG",
+      sackBase: "#f7e3e7",
+      sackDark: "#d8aab4",
+      sackHighlight: "#fff6f8",
+      band: "#b84359",
       grainMain: "#fbf8ec",
       grainShade: "#dfd7be",
       grainSpec: "#ffffff",
-      bgTint: "#3a362e"
+      bgTint: "#3a2e31"
     },
-    premium_white: {
-      label: "PREMIUM WHITE",
-      sackBase: "#f7f8f8",
-      sackDark: "#d5d8d8",
-      sackHighlight: "#ffffff",
-      band: "#3b664b",
+    arroz_pandan: {
+      label: "ARROZ PANDAN",
+      sackBase: "#eef5e2",
+      sackDark: "#c5d8a8",
+      sackHighlight: "#f9fcf3",
+      band: "#3b6b3e",
       grainMain: "#ffffff",
       grainShade: "#dfe4e6",
       grainSpec: "#ffffff",
-      bgTint: "#303537"
+      bgTint: "#2d352d"
     },
-    brown: {
-      label: "BROWN",
-      sackBase: "#d8be96",
-      sackDark: "#b39366",
-      sackHighlight: "#ead8ba",
-      band: "#5c4528",
-      grainMain: "#c9a16b",
-      grainShade: "#9b7340",
-      grainSpec: "#e6cba3",
-      bgTint: "#2d251c"
-    },
-    red: {
-      label: "RED",
-      sackBase: "#c27b68",
-      sackDark: "#965240",
-      sackHighlight: "#dba090",
-      band: "#69281b",
-      grainMain: "#a34332",
-      grainShade: "#732619",
-      grainSpec: "#cf7a6b",
-      bgTint: "#2a1b18"
-    },
-    black: {
-      label: "BLACK",
-      sackBase: "#463c4f",
-      sackDark: "#282030",
-      sackHighlight: "#645770",
-      band: "#6d567e",
-      grainMain: "#30243b",
-      grainShade: "#181120",
-      grainSpec: "#6e5880",
-      bgTint: "#1a171f"
-    },
-    malagkit: {
-      label: "MALAGKIT",
-      sackBase: "#ede7d5",
-      sackDark: "#cbc2aa",
-      sackHighlight: "#faf7ef",
-      band: "#5f6e49",
-      grainMain: "#f4f1e6",
-      grainShade: "#d6d0be",
+    buko_pandan: {
+      label: "BUKO PANDAN",
+      sackBase: "#f2f6df",
+      sackDark: "#ccd89f",
+      sackHighlight: "#fbfdf2",
+      band: "#547a34",
+      grainMain: "#f8f7ee",
+      grainShade: "#dad7c3",
       grainSpec: "#ffffff",
-      bgTint: "#34322b"
+      bgTint: "#303628"
+    },
+    alliah_jade: {
+      label: "ALLIAH JADE",
+      sackBase: "#f8f0cf",
+      sackDark: "#dcc87d",
+      sackHighlight: "#fffbe8",
+      band: "#8f6f22",
+      grainMain: "#ffffff",
+      grainShade: "#e2e0d4",
+      grainSpec: "#ffffff",
+      bgTint: "#363225"
+    },
+    trishia_premium: {
+      label: "TRISHIA PREMIUM",
+      sackBase: "#efe2f2",
+      sackDark: "#c8a9d1",
+      sackHighlight: "#faf3fc",
+      band: "#6d3b7d",
+      grainMain: "#fbfaf5",
+      grainShade: "#dfd9ce",
+      grainSpec: "#ffffff",
+      bgTint: "#2f2733"
+    },
+    jasmine_denorado: {
+      label: "JASMINE DENORADO",
+      sackBase: "#ecf2de",
+      sackDark: "#c1cfa1",
+      sackHighlight: "#f8fbf1",
+      band: "#4f7a5a",
+      grainMain: "#f9f6ea",
+      grainShade: "#dbd4bc",
+      grainSpec: "#ffffff",
+      bgTint: "#2f342b"
     }
   };
 
@@ -110,8 +110,8 @@
 
   function buildSackSVG(options) {
     const id = nextUid("sack");
-    const vKey = options.variety || "jasmine";
-    const style = VARIETY_STYLES[vKey] || VARIETY_STYLES.jasmine;
+    const vKey = options.variety || "super_sinandomeng";
+    const style = VARIETY_STYLES[vKey] || VARIETY_STYLES.super_sinandomeng;
     const sizeKg = options.sizeKg || 5;
     const scaleMap = { 1: 0.78, 5: 0.92, 10: 1.04, 25: 1.15 };
     const sc = scaleMap[sizeKg] || 0.92;
@@ -159,8 +159,8 @@
 
   function buildGrainsSVG(options) {
     const id = nextUid("grains");
-    const vKey = options.variety || "jasmine";
-    const style = VARIETY_STYLES[vKey] || VARIETY_STYLES.jasmine;
+    const vKey = options.variety || "super_sinandomeng";
+    const style = VARIETY_STYLES[vKey] || VARIETY_STYLES.super_sinandomeng;
     const rng = createSeededRng("grains-" + vKey);
 
     let kernels = "";
@@ -475,15 +475,15 @@
           '</defs>' +
           '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
           '<circle cx="200" cy="130" r="105" fill="#3b423c" stroke="#222622" stroke-width="4"/>' +
-          '<circle cx="200" cy="130" r="88" fill="#c7a06b"/>' +
+          '<circle cx="200" cy="130" r="88" fill="#f7f3e6"/>' +
           '<circle cx="156" cy="98" r="18" fill="#3f7848"/><circle cx="176" cy="84" r="16" fill="#4f8c58"/>' +
           '<circle cx="244" cy="102" r="13" fill="#e0742b"/><circle cx="258" cy="126" r="13" fill="#e0742b"/>' +
           '<ellipse cx="185" cy="168" rx="22" ry="12" fill="#63452c"/><ellipse cx="225" cy="162" rx="20" ry="11" fill="#63452c"/>' +
-          '<circle cx="202" cy="126" r="2.5" fill="#fffdf7"/><circle cx="212" cy="132" r="2.5" fill="#fffdf7"/>' +
+          '<circle cx="202" cy="126" r="2.5" fill="#b89d6b"/><circle cx="212" cy="132" r="2.5" fill="#b89d6b"/>' +
         '</svg>'
       );
     }
-    if (dishId === "red_pilaf") {
+    if (dishId === "garlic_pilaf" || dishId === "red_pilaf") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
           '<defs>' +
@@ -493,26 +493,26 @@
           '</defs>' +
           '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
           '<ellipse cx="200" cy="130" rx="145" ry="96" fill="#f7f4ed" stroke="#ccc6b8" stroke-width="4"/>' +
-          '<ellipse cx="200" cy="130" rx="122" ry="76" fill="#9c4232"/>' +
-          '<ellipse cx="165" cy="112" rx="10" ry="6" fill="#e8cba0"/><ellipse cx="228" cy="105" rx="10" ry="6" fill="#e8cba0"/>' +
-          '<ellipse cx="215" cy="148" rx="10" ry="6" fill="#e8cba0"/><ellipse cx="152" cy="142" rx="10" ry="6" fill="#e8cba0"/>' +
+          '<ellipse cx="200" cy="130" rx="122" ry="76" fill="#ecdca6"/>' +
+          '<ellipse cx="165" cy="112" rx="10" ry="6" fill="#c98e49"/><ellipse cx="228" cy="105" rx="10" ry="6" fill="#c98e49"/>' +
+          '<ellipse cx="215" cy="148" rx="10" ry="6" fill="#c98e49"/><ellipse cx="152" cy="142" rx="10" ry="6" fill="#c98e49"/>' +
           '<polygon points="195,118 208,108 214,126 198,132" fill="#4f7a5a"/>' +
         '</svg>'
       );
     }
-    if (dishId === "black_pudding") {
+    if (dishId === "champorado" || dishId === "black_pudding") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
           '<defs>' +
             '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-              '<stop offset="0%" stop-color="#5c7858"/><stop offset="100%" stop-color="#293827"/>' +
+              '<stop offset="0%" stop-color="#8c7561"/><stop offset="100%" stop-color="#423429"/>' +
             '</radialGradient>' +
           '</defs>' +
           '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
           '<circle cx="200" cy="130" r="104" fill="#e8e4dc" stroke="#b8b2a6" stroke-width="4"/>' +
-          '<circle cx="200" cy="130" r="88" fill="#2e1f38"/>' +
+          '<circle cx="200" cy="130" r="88" fill="#4a281c"/>' +
           '<path d="M162 128 Q185 92 222 112 Q248 128 218 158 Q188 175 172 145 Q182 125 205 132" fill="none" stroke="#fcfaf5" stroke-width="8" stroke-linecap="round"/>' +
-          '<rect x="192" y="116" width="18" height="18" rx="4" fill="#f2b238"/>' +
+          '<rect x="192" y="116" width="18" height="18" rx="4" fill="#d9a04c"/>' +
         '</svg>'
       );
     }

@@ -32,7 +32,7 @@ $cart = get_cart();
 $allowedSizes = [1, 5, 10, 25];
 
 if ($action === 'add') {
-    $productId = (string) ($payload['productId'] ?? 'jasmine');
+    $productId = (string) ($payload['productId'] ?? 'super_sinandomeng');
     $prod = get_product_by_id($productId);
     $sizeKg = (int) ($payload['sizeKg'] ?? 5);
     if (!in_array($sizeKg, $allowedSizes, true)) {
