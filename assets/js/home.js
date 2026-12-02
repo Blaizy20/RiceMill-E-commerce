@@ -1,65 +1,44 @@
-/* Home Page Controller: Hybrid Autoplay + Scroll-Scrubbed Canvas Sequence & Frame-Synced Audio */
+/* Home Page Controller: 30fps RAM-Blob Stage Videos, Live Synced Progress Bar, Autoplay + Scroll-Scrub & Native Audio */
 (function (global) {
-  const FRAME_TOTAL = 500;
-  const STAGE_MEDIA = {
-    0: { start: 0, count: 100, audio: "media/journey-audio/stage-0.wav", duration: 9.9 },   // Stage 1: Field
-    1: { start: 100, count: 100, audio: "media/journey-audio/stage-1.wav", duration: 9.9 }, // Stage 2: Harvest
-    2: { start: 200, count: 100, audio: "media/journey-audio/stage-2.wav", duration: 9.9 }, // Stage 3: Drying
-    3: { start: 300, count: 100, audio: "media/journey-audio/stage-3.wav", duration: 9.9 }, // Stage 4: Pre-cleaning
-    6: { start: 400, count: 100, audio: "media/journey-audio/stage-6.wav", duration: 9.2 }  // Stage 7: Packaging
+  const STAGE_CLIPS = {
+    0: { url: "media/journey-clips/stage-0.mp4", poster: "media/journey-posters/stage-0.webp", duration: 9.85 }, // Field
+    1: { url: "media/journey-clips/stage-1.mp4", poster: "media/journey-posters/stage-1.webp", duration: 9.8 },  // Harvest
+    2: { url: "media/journey-clips/stage-2.mp4", poster: "media/journey-posters/stage-2.webp", duration: 9.8 },  // Drying
+    3: { url: "media/journey-clips/stage-3.mp4", poster: "media/journey-posters/stage-3.webp", duration: 9.8 },  // Pre-cleaning
+    4: { url: "media/journey-clips/stage-4.mp4", poster: "media/journey-posters/stage-4.webp", duration: 9.05 }, // Hulling
+    5: { url: "media/journey-clips/stage-5.mp4", poster: "media/journey-posters/stage-5.webp", duration: 8.9 },  // Milling & Polishing
+    6: { url: "media/journey-clips/stage-6.mp4", poster: "media/journey-posters/stage-6.webp", duration: 9.05 }  // Packaging
   };
 
-  const HERO_COUNT = 100;
-  const HERO_DURATION = 9.9;
-  const SCRUB_LERP = 0.2;
+  const blobUrlCache = {};
+  const blobPromises = {};
 
   let currentStageIndex = 0;
   let isHomeMounted = false;
   let rafId = null;
-  let lastTickTime = 0;
 
-  // Shared WebP frame cache
-  const frameCache = new Array(FRAME_TOTAL);
-  const frameRequested = new Array(FRAME_TOTAL);
-  let preloadQueue = [];
-  let preloadActive = 0;
-  const PRELOAD_CONCURRENCY = 6;
-
-  // Hero state (autoplays at 10fps + responds smoothly to scroll)
-  let heroCanvas = null;
-  let heroCtx = null;
-  let heroLocalFrame = 0;
-  let heroTargetFrame = 0;
-  let heroLastDrawn = -1;
+  // Hero state
+  let heroVideo = null;
   let heroInView = true;
   let heroScrubUntil = 0;
 
-  // Journey state (autoplays at 10fps + scrubs seamlessly on scroll)
-  let journeyCanvas = null;
-  let journeyCtx = null;
-  let journeyLocalFrame = 0;
-  let journeyTargetFrame = 0;
-  let journeyLastDrawn = -1;
-  let journeyShowingCanvas = false;
+  // Journey state
+  let journeyVideo = null;
+  let journeyPoster = null;
+  let journeyAudioBtn = null;
+  let journeyShowingVideo = false;
   let journeyInView = false;
   let journeyScrubUntil = 0;
+  let activeVideoStage = -1;
+  let staticStageStart = 0;
 
-  // Frame-synced stage audio
-  let journeyAudio = null;
-  let activeAudioStage = -1;
+  // Scroll coordination
+  let lastScrollY = 0;
+  let ignoreScrollUntil = 0;
+
+  // Audio preference (synced natively inside each MP4 clip)
   let audioUnlocked = false;
   let audioUserMuted = false;
-  let audioSeekTimer = null;
-  let audioToggleBtn = null;
-
-  function pad3(n) {
-    const s = String(n);
-    return s.length === 1 ? "00" + s : (s.length === 2 ? "0" + s : s);
-  }
-
-  function frameUrl(zeroIdx) {
-    return "media/journey-frames/frame-" + pad3(zeroIdx + 1) + ".webp";
-  }
 
   function isReducedMotion() {
     return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -69,258 +48,168 @@
     return (global.RICEMILL_DATA && global.RICEMILL_DATA.stages) || [];
   }
 
-  function isFrameReady(idx) {
-    return Boolean(frameCache[idx] && frameCache[idx].complete && frameCache[idx].naturalWidth > 0);
+  function loadClipBlob(stageIdx) {
+    const meta = STAGE_CLIPS[stageIdx];
+    if (!meta) return Promise.resolve("");
+    if (blobUrlCache[stageIdx]) return Promise.resolve(blobUrlCache[stageIdx]);
+    if (blobPromises[stageIdx]) return blobPromises[stageIdx];
+
+    blobPromises[stageIdx] = fetch(meta.url)
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        const objUrl = URL.createObjectURL(blob);
+        blobUrlCache[stageIdx] = objUrl;
+        return objUrl;
+      })
+      .catch(function () {
+        delete blobPromises[stageIdx];
+        return meta.url;
+      });
+
+    return blobPromises[stageIdx];
   }
 
-  function loadFrameImmediate(idx, onReady) {
-    if (idx < 0 || idx >= FRAME_TOTAL) return;
-    if (isFrameReady(idx)) {
-      if (onReady) onReady(idx);
-      return;
+  function preloadClipsSequentially(order) {
+    let idx = 0;
+    function next() {
+      if (!isHomeMounted || idx >= order.length) return;
+      const st = order[idx++];
+      loadClipBlob(st).then(function () {
+        setTimeout(next, 60);
+      });
     }
-    if (frameRequested[idx]) return;
-    frameRequested[idx] = true;
-
-    const img = new Image();
-    img.decoding = "async";
-    img.onload = function () {
-      frameCache[idx] = img;
-      if (onReady) onReady(idx);
-    };
-    img.onerror = function () {
-      frameRequested[idx] = false;
-    };
-    img.src = frameUrl(idx);
-  }
-
-  function pumpPreload() {
-    if (!isHomeMounted) return;
-    while (preloadActive < PRELOAD_CONCURRENCY && preloadQueue.length > 0) {
-      const idx = preloadQueue.shift();
-      if (idx < 0 || idx >= FRAME_TOTAL || isFrameReady(idx) || frameRequested[idx]) continue;
-      frameRequested[idx] = true;
-      preloadActive += 1;
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = function () {
-        frameCache[idx] = img;
-        preloadActive -= 1;
-        pumpPreload();
-      };
-      img.onerror = function () {
-        frameRequested[idx] = false;
-        preloadActive -= 1;
-        pumpPreload();
-      };
-      img.src = frameUrl(idx);
-    }
-  }
-
-  function prioritizeStageFrames(stageIdx) {
-    const meta = STAGE_MEDIA[stageIdx];
-    if (!meta) return;
-    const front = [];
-    // Anchor keyframes first (every 5th frame) so instant play/scrub never stalls
-    for (let i = 0; i < meta.count; i += 5) {
-      const gIdx = meta.start + i;
-      if (!isFrameReady(gIdx) && !frameRequested[gIdx]) front.push(gIdx);
-    }
-    // Then remaining frames of this stage in playback order
-    for (let i = 0; i < meta.count; i++) {
-      if (i % 5 === 0) continue;
-      const gIdx = meta.start + i;
-      if (!isFrameReady(gIdx) && !frameRequested[gIdx]) front.push(gIdx);
-    }
-    if (front.length > 0) {
-      preloadQueue = front.concat(preloadQueue);
-      pumpPreload();
-    }
-  }
-
-  function queueAllRemainingFrames() {
-    const rest = [];
-    const keys = [0, 1, 2, 3, 6];
-    for (let k = 0; k < keys.length; k++) {
-      const m = STAGE_MEDIA[keys[k]];
-      for (let i = 0; i < m.count; i += 10) {
-        const gIdx = m.start + i;
-        if (!isFrameReady(gIdx) && !frameRequested[gIdx]) rest.push(gIdx);
-      }
-    }
-    for (let i = 0; i < FRAME_TOTAL; i++) {
-      if (!isFrameReady(i) && !frameRequested[i]) rest.push(i);
-    }
-    preloadQueue = preloadQueue.concat(rest);
-    pumpPreload();
-  }
-
-  function findNearestLoaded(globalTarget, minIdx, maxIdx) {
-    const t = Math.round(global.clamp(globalTarget, minIdx, maxIdx));
-    if (isFrameReady(t)) return t;
-    for (let d = 1; d <= (maxIdx - minIdx); d++) {
-      if (t - d >= minIdx && isFrameReady(t - d)) return t - d;
-      if (t + d <= maxIdx && isFrameReady(t + d)) return t + d;
-    }
-    return -1;
-  }
-
-  function drawCover(ctx, canvas, img) {
-    if (!ctx || !canvas || !img || !img.naturalWidth) return;
-    const cw = canvas.width;
-    const ch = canvas.height;
-    const iw = img.naturalWidth;
-    const ih = img.naturalHeight;
-    const scale = Math.max(cw / iw, ch / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
-    const dx = (cw - dw) * 0.5;
-    const dy = (ch - dh) * 0.5;
-    ctx.drawImage(img, dx, dy, dw, dh);
-  }
-
-  /* FRAME-SYNCED STAGE AUDIO */
-  function ensureAudioElement() {
-    if (!journeyAudio) {
-      journeyAudio = new Audio();
-      journeyAudio.loop = true;
-      journeyAudio.preload = "auto";
-      journeyAudio.volume = 0.85;
-    }
-    return journeyAudio;
+    next();
   }
 
   function updateAudioButtonUI() {
-    if (!audioToggleBtn) return;
-    const isAudible = audioUnlocked && !audioUserMuted && journeyAudio && !journeyAudio.paused;
-    audioToggleBtn.classList.toggle("is-audible", Boolean(isAudible));
-    audioToggleBtn.setAttribute("aria-pressed", isAudible ? "true" : "false");
-    audioToggleBtn.setAttribute("aria-label", isAudible ? "Mute stage audio" : "Enable stage audio");
-    audioToggleBtn.innerHTML = isAudible
+    if (!journeyAudioBtn) return;
+    const isAudible = Boolean(
+      audioUnlocked &&
+      !audioUserMuted &&
+      journeyVideo &&
+      !journeyVideo.muted &&
+      !journeyVideo.paused
+    );
+    journeyAudioBtn.classList.toggle("is-audible", isAudible);
+    journeyAudioBtn.setAttribute("aria-pressed", isAudible ? "true" : "false");
+    journeyAudioBtn.setAttribute("aria-label", isAudible ? "Mute stage audio" : "Enable stage audio");
+    journeyAudioBtn.innerHTML = isAudible
       ? '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M11.5 5 Q14 8 11.5 11" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
       : '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M11.5 5.5 L15 10.5 M15 5.5 L11.5 10.5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
 
-  function syncAudioToStage(stageIdx, localFrame, shouldPlay) {
-    const meta = STAGE_MEDIA[stageIdx];
-    if (!meta || !meta.audio || isReducedMotion()) {
-      if (journeyAudio && !journeyAudio.paused) journeyAudio.pause();
-      activeAudioStage = -1;
-      updateAudioButtonUI();
-      return;
-    }
-
-    const aud = ensureAudioElement();
-    const targetSec = global.clamp((localFrame / Math.max(1, meta.count - 1)) * meta.duration, 0, Math.max(0.1, meta.duration - 0.15));
-
-    if (activeAudioStage !== stageIdx) {
-      activeAudioStage = stageIdx;
-      aud.src = meta.audio;
-      aud.load();
-      aud.onloadedmetadata = function () {
-        try { aud.currentTime = targetSec; } catch (e) {}
-        if (audioUnlocked && !audioUserMuted && journeyInView && isHomeMounted && activeAudioStage === stageIdx) {
-          aud.volume = 0.85;
-          const p = aud.play();
-          if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
-        }
-      };
-    } else if (aud.readyState >= 1) {
-      if (Math.abs((aud.currentTime || 0) - targetSec) > 0.25) {
-        try { aud.currentTime = targetSec; } catch (e) {}
-      }
-    }
-
-    if (shouldPlay && audioUnlocked && !audioUserMuted && journeyInView && isHomeMounted) {
-      aud.volume = 0.85;
-      if (aud.paused) {
-        const p = aud.play();
-        if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
-      } else {
-        updateAudioButtonUI();
-      }
-    } else if (!shouldPlay || audioUserMuted || !journeyInView) {
-      if (!aud.paused) aud.pause();
-      updateAudioButtonUI();
-    }
+  function applyAudioMuteState() {
+    if (!journeyVideo) return;
+    const shouldUnmute = Boolean(audioUnlocked && !audioUserMuted && journeyInView && !isReducedMotion());
+    journeyVideo.muted = !shouldUnmute;
+    journeyVideo.volume = 0.85;
+    updateAudioButtonUI();
   }
 
-  function unlockJourneyAudioIfAllowed() {
+  function unlockStageAudioIfAllowed() {
     if (audioUserMuted || isReducedMotion()) return;
     audioUnlocked = true;
-    if (journeyInView && STAGE_MEDIA[currentStageIndex]) {
-      syncAudioToStage(currentStageIndex, journeyLocalFrame, true);
+    applyAudioMuteState();
+    if (journeyVideo && journeyInView && journeyVideo.paused) {
+      const p = journeyVideo.play();
+      if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
     }
   }
 
   function toggleStageAudio() {
-    if (isReducedMotion()) return;
-    const isCurrentlyPlaying = audioUnlocked && !audioUserMuted && journeyAudio && !journeyAudio.paused;
-    if (isCurrentlyPlaying) {
+    if (isReducedMotion() || !journeyVideo) return;
+    const isAudible = audioUnlocked && !audioUserMuted && !journeyVideo.muted && !journeyVideo.paused;
+    if (isAudible) {
       audioUserMuted = true;
-      if (journeyAudio) journeyAudio.pause();
+      journeyVideo.muted = true;
       updateAudioButtonUI();
     } else {
       audioUserMuted = false;
       audioUnlocked = true;
-      syncAudioToStage(currentStageIndex, journeyLocalFrame, true);
+      journeyVideo.muted = false;
+      journeyVideo.volume = 0.85;
+      if (journeyVideo.paused) {
+        const p = journeyVideo.play();
+        if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
+      } else {
+        updateAudioButtonUI();
+      }
     }
   }
 
-  function createScrubStageElement(initialGlobalIdx, ariaLabel, withAudioToggle) {
+  function createVideoStageShell(posterSrc, altText, withAudioPill) {
     const slot = document.createElement("div");
     slot.className = "visual-slot visual-ratio-16x9 scrub-stage-slot";
 
     const poster = document.createElement("img");
     poster.className = "real-media-el scrub-poster-fallback";
-    poster.src = initialGlobalIdx === 0 ? "media/hero-poster.webp" : frameUrl(initialGlobalIdx);
-    poster.alt = ariaLabel || "Rice grain journey stage";
+    poster.src = posterSrc;
+    poster.alt = altText;
     poster.loading = "eager";
     poster.decoding = "async";
     slot.appendChild(poster);
 
-    const canvas = document.createElement("canvas");
-    canvas.className = "scrub-canvas";
-    canvas.width = 800;
-    canvas.height = 450;
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", ariaLabel || "Animated rice grain visual");
-    slot.appendChild(canvas);
+    const vid = document.createElement("video");
+    vid.className = "journey-stage-video";
+    vid.muted = true;
+    vid.defaultMuted = true;
+    vid.playsInline = true;
+    vid.setAttribute("playsinline", "");
+    vid.setAttribute("muted", "");
+    vid.preload = "auto";
+    slot.appendChild(vid);
 
-    if (withAudioToggle) {
-      const btn = document.createElement("button");
+    let btn = null;
+    if (withAudioPill) {
+      btn = document.createElement("button");
       btn.type = "button";
       btn.className = "stage-audio-pill";
       btn.onclick = function (e) {
         e.stopPropagation();
         toggleStageAudio();
       };
-      audioToggleBtn = btn;
       slot.appendChild(btn);
-      updateAudioButtonUI();
     }
 
-    return { slot: slot, canvas: canvas, ctx: canvas.getContext("2d") };
+    return { slot: slot, poster: poster, video: vid, audioBtn: btn };
   }
 
   function renderHomeVisuals() {
     const heroSlot = document.getElementById("home-hero-visual-slot");
     if (heroSlot) {
       heroSlot.innerHTML = "";
-      const built = createScrubStageElement(0, "Golden-hour sunrise over rice paddies", false);
-      heroCanvas = built.canvas;
-      heroCtx = built.ctx;
-      heroLastDrawn = -1;
-      heroLocalFrame = isReducedMotion() ? 50 : 0;
-      heroTargetFrame = heroLocalFrame;
+      const built = createVideoStageShell("media/hero-poster.webp", "Golden-hour sunrise over rice paddies", false);
+      heroVideo = built.video;
+      heroVideo.loop = true;
       heroSlot.appendChild(built.slot);
 
-      loadFrameImmediate(0, function () {
-        if (heroCtx && heroCanvas && isFrameReady(0)) {
-          drawCover(heroCtx, heroCanvas, frameCache[0]);
-          heroLastDrawn = 0;
-        }
+      heroVideo.addEventListener("loadeddata", function () {
+        if (heroVideo) heroVideo.classList.add("is-ready");
       });
+
+      function startHeroStream() {
+        if (!isHomeMounted || !heroVideo || isReducedMotion()) return;
+        loadClipBlob(0).then(function (blobUrl) {
+          if (!isHomeMounted || !heroVideo || !blobUrl) return;
+          heroVideo.src = blobUrl;
+          heroVideo.load();
+          if (heroInView) {
+            const p = heroVideo.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          }
+        });
+      }
+
+      if (document.readyState === "complete") {
+        setTimeout(startHeroStream, 80);
+      } else {
+        window.addEventListener("load", function () {
+          setTimeout(startHeroStream, 80);
+        }, { once: true });
+      }
     }
 
     const sackSlots = document.querySelectorAll("[data-home-sack-variety]");
@@ -361,9 +250,12 @@
   }
 
   function scrollToJourney() {
-    unlockJourneyAudioIfAllowed();
+    unlockStageAudioIfAllowed();
     const wrap = document.getElementById("journey-wrapper");
-    if (wrap) wrap.scrollIntoView({ behavior: "smooth" });
+    if (wrap) {
+      ignoreScrollUntil = performance.now() + 900;
+      wrap.scrollIntoView({ behavior: "smooth" });
+    }
   }
 
   function renderJourneyDots() {
@@ -380,42 +272,96 @@
     row.innerHTML = html;
   }
 
-  function mountJourneyCanvas(stageIdx) {
+  function updateProgressBar(pct) {
+    const clamped = global.clamp(pct, 0, 100);
+    const fill = document.getElementById("journey-progress-fill");
+    const marker = document.getElementById("journey-grain-marker");
+    if (fill) fill.style.width = clamped.toFixed(2) + "%";
+    if (marker) marker.style.left = clamped.toFixed(2) + "%";
+  }
+
+  function mountJourneyVideoShell(stageIdx) {
     const holder = document.getElementById("journey-visual-holder");
-    const meta = STAGE_MEDIA[stageIdx];
+    const meta = STAGE_CLIPS[stageIdx];
     if (!holder || !meta) return;
 
     holder.innerHTML = "";
-    const initialGlobal = meta.start + Math.round(global.clamp(journeyLocalFrame, 0, meta.count - 1));
-    const built = createScrubStageElement(initialGlobal, "Journey of a Grain animated stage", true);
-    journeyCanvas = built.canvas;
-    journeyCtx = built.ctx;
-    journeyLastDrawn = -1;
-    journeyShowingCanvas = true;
+    const built = createVideoStageShell(meta.poster, "Journey of a Grain video", true);
+    journeyPoster = built.poster;
+    journeyVideo = built.video;
+    journeyAudioBtn = built.audioBtn;
+    journeyShowingVideo = true;
     holder.appendChild(built.slot);
 
-    const nearest = findNearestLoaded(initialGlobal, meta.start, meta.start + meta.count - 1);
-    if (nearest >= 0) {
-      drawCover(journeyCtx, journeyCanvas, frameCache[nearest]);
-      journeyLastDrawn = nearest;
-    } else {
-      loadFrameImmediate(initialGlobal, function () {
-        if (journeyShowingCanvas && journeyCtx && journeyCanvas && isFrameReady(initialGlobal)) {
-          drawCover(journeyCtx, journeyCanvas, frameCache[initialGlobal]);
-          journeyLastDrawn = initialGlobal;
+    journeyVideo.addEventListener("loadeddata", function () {
+      if (journeyVideo) journeyVideo.classList.add("is-ready");
+    });
+
+    journeyVideo.addEventListener("play", updateAudioButtonUI);
+    journeyVideo.addEventListener("pause", updateAudioButtonUI);
+
+    // Smooth auto-advance to next stage when current clip finishes playing
+    journeyVideo.addEventListener("ended", function () {
+      if (!isHomeMounted || !journeyInView || isReducedMotion()) return;
+      if (performance.now() < journeyScrubUntil) return;
+      const stages = getStages();
+      const nextIdx = (currentStageIndex + 1) % (stages.length || 8);
+      setStage(nextIdx, 0);
+    });
+
+    updateAudioButtonUI();
+  }
+
+  function loadStageClipIntoVideo(stageIdx, startRatio) {
+    const meta = STAGE_CLIPS[stageIdx];
+    if (!meta || !journeyVideo) return;
+
+    activeVideoStage = stageIdx;
+    if (journeyPoster) journeyPoster.src = meta.poster;
+
+    const targetRatio = typeof startRatio === "number" ? global.clamp(startRatio, 0, 0.96) : 0;
+
+    function attachSource(srcUrl) {
+      if (!isHomeMounted || !journeyVideo || activeVideoStage !== stageIdx) return;
+      journeyVideo.classList.remove("is-ready");
+      journeyVideo.src = srcUrl;
+      journeyVideo.load();
+
+      journeyVideo.onloadedmetadata = function () {
+        if (!isHomeMounted || !journeyVideo || activeVideoStage !== stageIdx) return;
+        const dur = isFinite(journeyVideo.duration) && journeyVideo.duration > 0 ? journeyVideo.duration : meta.duration;
+        if (targetRatio > 0) {
+          try { journeyVideo.currentTime = targetRatio * dur; } catch (e) {}
         }
-      });
+        applyAudioMuteState();
+        if (!isReducedMotion() && journeyInView && performance.now() >= journeyScrubUntil) {
+          const p = journeyVideo.play();
+          if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
+        }
+      };
+    }
+
+    if (blobUrlCache[stageIdx]) {
+      attachSource(blobUrlCache[stageIdx]);
+    } else if (document.readyState === "complete") {
+      loadClipBlob(stageIdx).then(attachSource);
+    } else {
+      window.addEventListener("load", function () {
+        setTimeout(function () {
+          loadClipBlob(stageIdx).then(attachSource);
+        }, 120);
+      }, { once: true });
     }
   }
 
-  function setStage(index, initialLocalFrame) {
+  function setStage(index, initialRatio) {
     const stages = getStages();
     if (!stages.length) return;
 
     const clampedIdx = global.clamp(index, 0, stages.length - 1);
     currentStageIndex = clampedIdx;
     const stage = stages[clampedIdx];
-    const meta = STAGE_MEDIA[clampedIdx];
+    const meta = STAGE_CLIPS[clampedIdx];
 
     const counterEl = document.getElementById("journey-stage-counter");
     const titleEl = document.getElementById("journey-stage-title");
@@ -436,26 +382,22 @@
 
     if (holder) {
       if (meta) {
-        journeyLocalFrame = typeof initialLocalFrame === "number" ? global.clamp(initialLocalFrame, 0, meta.count - 1) : 0;
-        journeyTargetFrame = journeyLocalFrame;
-        journeyLastDrawn = -1;
-
-        if (!journeyShowingCanvas || !journeyCanvas || !holder.contains(journeyCanvas)) {
-          mountJourneyCanvas(clampedIdx);
-        } else {
-          const fallbackImg = holder.querySelector(".scrub-poster-fallback");
-          if (fallbackImg) fallbackImg.src = frameUrl(meta.start);
+        if (!journeyShowingVideo || !journeyVideo || !holder.contains(journeyVideo)) {
+          mountJourneyVideoShell(clampedIdx);
         }
-        prioritizeStageFrames(clampedIdx);
-        syncAudioToStage(clampedIdx, journeyLocalFrame, journeyInView && !audioUserMuted && audioUnlocked);
+        loadStageClipIntoVideo(clampedIdx, initialRatio || 0);
+        // Preload upcoming stage clip in background so transition has zero pause
+        if (STAGE_CLIPS[clampedIdx + 1]) {
+          loadClipBlob(clampedIdx + 1);
+        }
       } else {
-        journeyShowingCanvas = false;
-        journeyCanvas = null;
-        journeyCtx = null;
-        journeyLastDrawn = -1;
-        audioToggleBtn = null;
-        if (journeyAudio && !journeyAudio.paused) journeyAudio.pause();
-        activeAudioStage = -1;
+        if (journeyVideo && !journeyVideo.paused) journeyVideo.pause();
+        journeyShowingVideo = false;
+        journeyVideo = null;
+        journeyPoster = null;
+        journeyAudioBtn = null;
+        activeVideoStage = -1;
+        staticStageStart = performance.now();
         holder.innerHTML = "";
 
         const vis = global.makeVisual("stage", {
@@ -483,30 +425,26 @@
       if (isCurrent) dots[i].setAttribute("aria-current", "step");
       else dots[i].removeAttribute("aria-current");
     }
-  }
 
-  function updateProgressBar(pct) {
-    const clamped = global.clamp(pct, 0, 100);
-    const fill = document.getElementById("journey-progress-fill");
-    const marker = document.getElementById("journey-grain-marker");
-    if (fill) fill.style.width = clamped.toFixed(2) + "%";
-    if (marker) marker.style.left = clamped.toFixed(2) + "%";
+    const denomStages = Math.max(1, stages.length - 1);
+    const startPct = ((clampedIdx + (initialRatio || 0)) / denomStages) * 100;
+    updateProgressBar(startPct);
   }
 
   function goToStage(i) {
-    unlockJourneyAudioIfAllowed();
+    unlockStageAudioIfAllowed();
     const stages = getStages();
     const targetIdx = global.clamp(i, 0, stages.length - 1);
     const wrapper = document.getElementById("journey-wrapper");
-    if (!wrapper) return;
-    const wrapperTop = wrapper.getBoundingClientRect().top + window.scrollY;
-    const scrollable = wrapper.offsetHeight - window.innerHeight;
-    const targetScroll = wrapperTop + ((targetIdx + 0.08) / stages.length) * scrollable;
-    window.scrollTo({ top: targetScroll, behavior: "smooth" });
-    if (targetIdx !== currentStageIndex) {
-      setStage(targetIdx, 0);
+    if (wrapper) {
+      const wrapperTop = wrapper.getBoundingClientRect().top + window.scrollY;
+      const scrollable = wrapper.offsetHeight - window.innerHeight;
+      const targetScroll = wrapperTop + ((targetIdx + 0.04) / stages.length) * scrollable;
+      ignoreScrollUntil = performance.now() + 850;
+      window.scrollTo({ top: targetScroll, behavior: "smooth" });
     }
-    updateProgressBar((targetIdx / (stages.length - 1)) * 100);
+    journeyScrubUntil = 0;
+    setStage(targetIdx, 0);
   }
 
   function stepStage(delta) {
@@ -523,82 +461,76 @@
     }
   }
 
-  function computeScrollTargets(fromScrollEvent) {
+  function handleScroll(isUserScroll) {
     if (!isHomeMounted) return;
     const now = performance.now();
     const reduced = isReducedMotion();
 
-    // 1. Hero visibility & scroll nudge
+    // 1. Hero visibility & scroll scrub
     const heroWrap = document.querySelector(".hero-wrap");
-    if (heroWrap && heroCanvas) {
+    if (heroWrap) {
       const hRect = heroWrap.getBoundingClientRect();
+      const wasHeroIn = heroInView;
       heroInView = hRect.bottom > 40 && hRect.top < window.innerHeight - 40;
-      if (fromScrollEvent && heroInView && window.scrollY > 4 && !reduced) {
-        const travel = Math.max(1, hRect.height + 120);
-        const hp = global.clamp((80 - hRect.top) / travel, 0, 1);
-        heroTargetFrame = hp * (HERO_COUNT - 1);
-        heroScrubUntil = now + 280;
+      if (heroVideo && !reduced) {
+        if (!heroInView && !heroVideo.paused) {
+          heroVideo.pause();
+        } else if (heroInView && !wasHeroIn && heroVideo.src && heroVideo.paused) {
+          const p = heroVideo.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+        if (isUserScroll && heroInView && window.scrollY > 4 && heroVideo.readyState >= 1 && isFinite(heroVideo.duration)) {
+          const travel = Math.max(1, hRect.height + 120);
+          const hp = global.clamp((80 - hRect.top) / travel, 0, 0.98);
+          heroScrubUntil = now + 260;
+          if (!heroVideo.paused) heroVideo.pause();
+          try { heroVideo.currentTime = hp * heroVideo.duration; } catch (e) {}
+        }
       }
     }
 
-    // 2. Journey of a Grain visibility & scroll scrub
+    // 2. Journey visibility
     const wrapper = document.getElementById("journey-wrapper");
     if (!wrapper) return;
     const rect = wrapper.getBoundingClientRect();
     const wasInView = journeyInView;
-    journeyInView = rect.top < window.innerHeight * 0.75 && rect.bottom > window.innerHeight * 0.25;
+    journeyInView = rect.top < window.innerHeight * 0.78 && rect.bottom > window.innerHeight * 0.22;
 
-    if (!journeyInView && wasInView && journeyAudio && !journeyAudio.paused) {
-      journeyAudio.pause();
+    if (!journeyInView && wasInView && journeyVideo && !journeyVideo.paused) {
+      journeyVideo.pause();
       updateAudioButtonUI();
-    } else if (journeyInView && !wasInView && audioUnlocked && !audioUserMuted && STAGE_MEDIA[currentStageIndex]) {
-      syncAudioToStage(currentStageIndex, journeyLocalFrame, true);
+    } else if (journeyInView && !wasInView && journeyVideo && !reduced && journeyVideo.src) {
+      applyAudioMuteState();
+      const p = journeyVideo.play();
+      if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
     }
 
+    if (!isUserScroll || now < ignoreScrollUntil) return;
+
     const denom = rect.height - window.innerHeight;
-    if (denom <= 0) return;
+    if (denom <= 0 || !journeyInView) return;
 
     const progress = global.clamp((-rect.top) / denom, 0, 1);
     const stages = getStages();
     const stageCount = stages.length || 8;
     const stageFloat = progress * stageCount;
     const stageIdx = Math.min(stageCount - 1, Math.floor(stageFloat));
-    const localProgress = global.clamp(stageFloat - stageIdx, 0, 1);
+    const localProgress = global.clamp(stageFloat - stageIdx, 0, 0.98);
 
-    const meta = STAGE_MEDIA[stageIdx];
-    const desiredLocal = meta ? localProgress * (meta.count - 1) : 0;
+    journeyScrubUntil = now + 360;
 
     if (stageIdx !== currentStageIndex) {
-      setStage(stageIdx, fromScrollEvent ? desiredLocal : 0);
+      setStage(stageIdx, localProgress);
+    } else if (journeyVideo && !reduced && journeyVideo.readyState >= 1 && isFinite(journeyVideo.duration)) {
+      if (!journeyVideo.paused) journeyVideo.pause();
+      try { journeyVideo.currentTime = localProgress * journeyVideo.duration; } catch (e) {}
     }
 
-    updateProgressBar(progress * 100);
-
-    if (fromScrollEvent && journeyInView && meta && !reduced) {
-      journeyTargetFrame = desiredLocal;
-      journeyScrubUntil = now + 320;
-
-      // Soften audio while actively scrubbing and resync cleanly once scroll pauses
-      if (journeyAudio && !journeyAudio.paused) {
-        journeyAudio.volume = 0.2;
-      }
-      if (audioSeekTimer) clearTimeout(audioSeekTimer);
-      audioSeekTimer = setTimeout(function () {
-        if (!isHomeMounted || !journeyInView || !STAGE_MEDIA[currentStageIndex]) return;
-        if (audioUnlocked && !audioUserMuted && journeyAudio) {
-          const m = STAGE_MEDIA[currentStageIndex];
-          const sec = global.clamp((journeyLocalFrame / Math.max(1, m.count - 1)) * m.duration, 0, Math.max(0.1, m.duration - 0.15));
-          if (journeyAudio.readyState >= 1) {
-            try { journeyAudio.currentTime = sec; } catch (e) {}
-          }
-          journeyAudio.volume = 0.85;
-          if (journeyAudio.paused) {
-            const p = journeyAudio.play();
-            if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
-          }
-        }
-      }, 200);
-    }
+    const denomStages = Math.max(1, stageCount - 1);
+    const syncedPct = stageIdx >= stageCount - 1
+      ? 100
+      : ((stageIdx + localProgress) / denomStages) * 100;
+    updateProgressBar(syncedPct);
   }
 
   function tickLoop(now) {
@@ -607,56 +539,40 @@
       return;
     }
 
-    const dt = lastTickTime ? Math.min(0.1, (now - lastTickTime) / 1000) : 0.016;
-    lastTickTime = now;
     const reduced = isReducedMotion();
 
-    // 1. Update Hero canvas (hybrid: autoplays at 10fps when idle, scrubs smoothly on scroll)
-    if (heroCanvas && heroCtx && heroInView) {
-      if (reduced) {
-        heroLocalFrame = 50;
-      } else if (now < heroScrubUntil) {
-        heroLocalFrame += (heroTargetFrame - heroLocalFrame) * SCRUB_LERP;
-      } else {
-        const heroFps = (HERO_COUNT - 1) / HERO_DURATION;
-        heroLocalFrame = (heroLocalFrame + dt * heroFps) % HERO_COUNT;
-        heroTargetFrame = heroLocalFrame;
-      }
-      const gIdx = findNearestLoaded(heroLocalFrame, 0, HERO_COUNT - 1);
-      if (gIdx >= 0 && gIdx !== heroLastDrawn) {
-        drawCover(heroCtx, heroCanvas, frameCache[gIdx]);
-        heroLastDrawn = gIdx;
-      }
+    // Resume Hero smooth 30fps playback once scroll settles
+    if (heroVideo && heroInView && !reduced && heroVideo.src && heroVideo.paused && now >= heroScrubUntil && heroVideo.readyState >= 2) {
+      const p = heroVideo.play();
+      if (p && typeof p.catch === "function") p.catch(function () {});
     }
 
-    // 2. Update Journey canvas (hybrid: autoplays locked to audio at 10fps, scrubs smoothly on scroll)
-    const meta = STAGE_MEDIA[currentStageIndex];
-    if (journeyShowingCanvas && journeyCanvas && journeyCtx && meta && journeyInView) {
-      const stageFps = (meta.count - 1) / meta.duration;
-      if (reduced) {
-        journeyLocalFrame = Math.floor(meta.count * 0.25);
-      } else if (now < journeyScrubUntil) {
-        journeyLocalFrame += (journeyTargetFrame - journeyLocalFrame) * SCRUB_LERP;
-      } else if (
-        journeyAudio &&
-        !journeyAudio.paused &&
-        activeAudioStage === currentStageIndex &&
-        isFinite(journeyAudio.currentTime)
-      ) {
-        // Lock frame directly to real audio clock for 1:1 A/V sync
-        const audioRatio = (journeyAudio.currentTime % meta.duration) / meta.duration;
-        journeyLocalFrame = audioRatio * (meta.count - 1);
-        journeyTargetFrame = journeyLocalFrame;
-      } else {
-        journeyLocalFrame = (journeyLocalFrame + dt * stageFps) % meta.count;
-        journeyTargetFrame = journeyLocalFrame;
-      }
+    // Resume Journey smooth 30fps playback once scroll settles & keep bottom progress bar LIVE-SYNCED!
+    const stages = getStages();
+    const stageCount = stages.length || 8;
+    const denomStages = Math.max(1, stageCount - 1);
 
-      const globalTarget = meta.start + journeyLocalFrame;
-      const gIdx = findNearestLoaded(globalTarget, meta.start, meta.start + meta.count - 1);
-      if (gIdx >= 0 && gIdx !== journeyLastDrawn) {
-        drawCover(journeyCtx, journeyCanvas, frameCache[gIdx]);
-        journeyLastDrawn = gIdx;
+    if (journeyInView && !reduced && now >= journeyScrubUntil) {
+      if (journeyShowingVideo && journeyVideo && journeyVideo.src) {
+        if (journeyVideo.paused && journeyVideo.readyState >= 2 && !journeyVideo.ended) {
+          applyAudioMuteState();
+          const p = journeyVideo.play();
+          if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
+        }
+
+        const meta = STAGE_CLIPS[currentStageIndex];
+        const dur = (isFinite(journeyVideo.duration) && journeyVideo.duration > 0)
+          ? journeyVideo.duration
+          : (meta ? meta.duration : 9.5);
+        const localRatio = global.clamp((journeyVideo.currentTime || 0) / dur, 0, 1);
+        const livePct = ((currentStageIndex + localRatio) / denomStages) * 100;
+        updateProgressBar(livePct);
+      } else if (!journeyShowingVideo && currentStageIndex === stageCount - 1) {
+        // Stage 8 (Cooked Bowl SVG): hold at 100% for 6s then smoothly cycle back to Stage 1
+        updateProgressBar(100);
+        if (staticStageStart && now - staticStageStart > 6000) {
+          setStage(0, 0);
+        }
       }
     }
 
@@ -665,42 +581,48 @@
 
   function onScroll() {
     if (!isHomeMounted) return;
-    computeScrollTargets(true);
+    const y = window.scrollY;
+    const moved = Math.abs(y - lastScrollY) > 1.5;
+    lastScrollY = y;
+    handleScroll(moved);
   }
 
   function onFirstInteraction() {
     if (!isHomeMounted) return;
-    unlockJourneyAudioIfAllowed();
+    unlockStageAudioIfAllowed();
   }
 
   window.addEventListener("scroll", onScroll, { passive: true });
-  window.addEventListener("resize", function () { computeScrollTargets(false); }, { passive: true });
+  window.addEventListener("resize", function () { handleScroll(false); }, { passive: true });
   document.addEventListener("pointerdown", onFirstInteraction, { passive: true });
 
   function mountHome() {
     isHomeMounted = true;
     currentStageIndex = 0;
-    lastTickTime = 0;
-    journeyShowingCanvas = false;
-    journeyLocalFrame = 0;
-    journeyTargetFrame = 0;
-    journeyLastDrawn = -1;
-    heroLocalFrame = 0;
-    heroTargetFrame = 0;
-    heroLastDrawn = -1;
-    activeAudioStage = -1;
-    preloadQueue = [];
+    lastScrollY = window.scrollY;
+    ignoreScrollUntil = 0;
+    journeyShowingVideo = false;
+    activeVideoStage = -1;
+    heroScrubUntil = 0;
+    journeyScrubUntil = 0;
 
     renderHomeVisuals();
     renderJourneyDots();
     setStage(0, 0);
-    computeScrollTargets(false);
+    handleScroll(false);
 
-    // Prioritize hero & Stage 1 immediately, then load remaining stages progressively
-    setTimeout(function () {
-      prioritizeStageFrames(0);
-      queueAllRemainingFrames();
-    }, 80);
+    // Preload all 7 lightweight (~2MB) MP4 stage clips into RAM Blob URLs after initial page load
+    function kickOffPreload() {
+      if (!isHomeMounted || isReducedMotion()) return;
+      preloadClipsSequentially([0, 1, 2, 3, 4, 5, 6]);
+    }
+    if (document.readyState === "complete") {
+      setTimeout(kickOffPreload, 150);
+    } else {
+      window.addEventListener("load", function () {
+        setTimeout(kickOffPreload, 150);
+      }, { once: true });
+    }
 
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(tickLoop);
@@ -712,20 +634,14 @@
       cancelAnimationFrame(rafId);
       rafId = null;
     }
-    if (audioSeekTimer) {
-      clearTimeout(audioSeekTimer);
-      audioSeekTimer = null;
-    }
-    if (journeyAudio && !journeyAudio.paused) {
-      journeyAudio.pause();
-    }
-    activeAudioStage = -1;
-    heroCanvas = null;
-    heroCtx = null;
-    journeyCanvas = null;
-    journeyCtx = null;
-    audioToggleBtn = null;
-    journeyShowingCanvas = false;
+    if (heroVideo && !heroVideo.paused) heroVideo.pause();
+    if (journeyVideo && !journeyVideo.paused) journeyVideo.pause();
+    heroVideo = null;
+    journeyVideo = null;
+    journeyPoster = null;
+    journeyAudioBtn = null;
+    journeyShowingVideo = false;
+    activeVideoStage = -1;
   }
 
   global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};

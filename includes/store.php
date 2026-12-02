@@ -87,9 +87,9 @@ function get_default_store(): array
                 'status' => 'Collected',
             ],
             [
-                'media' => 'Hero & Journey Autoplay/Scroll-Scrub Sequence + Synced Audio (5 Stages)',
-                'type' => '500 WebP Frames + 5 WAV Tracks',
-                'location' => 'Home Hero, Journey Stages 1-4 & 7, Product Origin Timeline',
+                'media' => 'Hero & Journey 30fps Video Clips + Synced Audio (Stages 1-7)',
+                'type' => 'H.264/AAC MP4 Clips + WebP Posters',
+                'location' => 'Home Hero, Journey of a Grain Stages 1-7 & Product Origin Timeline',
                 'status' => 'Collected',
             ],
         ],
