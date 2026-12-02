@@ -70,6 +70,66 @@ $clientBootstrap = array_merge([
     </div>
   </div>
 
+  <!-- JHOSZ MILL GUIDE AI CHATBOT -->
+  <button
+    type="button"
+    id="mill-chat-launcher"
+    class="chat-launcher-btn"
+    aria-expanded="false"
+    aria-controls="mill-chat-panel"
+    onclick="toggleChatWidget()">
+    <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M3 4.5A2.5 2.5 0 0 1 5.5 2h9A2.5 2.5 0 0 1 17 4.5v7A2.5 2.5 0 0 1 14.5 14H8.6L4.5 17.5V14H5.5A2.5 2.5 0 0 1 3 11.5v-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </svg>
+    <span>Ask Mill Guide</span>
+  </button>
+
+  <section
+    id="mill-chat-panel"
+    class="chat-panel"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="mill-chat-title"
+    inert>
+    <header class="chat-header">
+      <div>
+        <h2 id="mill-chat-title" class="chat-header-title">Jhosz Mill Guide</h2>
+        <p class="chat-header-sub">Varieties, water ratios &amp; bulk pricing</p>
+      </div>
+      <div class="chat-header-actions">
+        <button type="button" class="chat-icon-btn" onclick="resetChatConversation()" aria-label="Clear conversation">Clear</button>
+        <button type="button" class="chat-icon-btn" onclick="toggleChatWidget(false)" aria-label="Close Mill Guide">Close</button>
+      </div>
+    </header>
+
+    <div id="mill-chat-messages" class="chat-messages" aria-live="polite">
+      <div class="chat-msg-row chat-msg-bot">
+        <div class="chat-bubble chat-bubble-bot">
+          <p>Welcome to <?= h(SITE_NAME) ?>. Ask me about our six Trishia and Alliah rice varieties, 1 kg to 25 kg bulk prices, stock levels, or exact water ratios for your pot.</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="mill-chat-chips" class="chat-quick-chips" aria-label="Suggested questions">
+      <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Which rice is best for sinangag?')">Best for sinangag</button>
+      <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What are your 25 kg bulk prices?')">25 kg bulk prices</button>
+      <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Water ratio for 3 cups of Jasmine Denorado')">Ratio for 3 cups</button>
+    </div>
+
+    <form id="mill-chat-form" class="chat-input-form" onsubmit="handleChatSubmit(event)">
+      <label for="mill-chat-input" class="skip-link">Ask a question about Jhosz Rice Mill</label>
+      <input
+        type="text"
+        id="mill-chat-input"
+        class="chat-input"
+        maxlength="500"
+        autocomplete="off"
+        placeholder="Ask about varieties, prices, or cooking..."
+        required>
+      <button type="submit" id="mill-chat-send" class="btn-primary chat-send-btn">Send</button>
+    </form>
+  </section>
+
   <footer class="site-footer">
     <?= h(SITE_NAME) ?> &middot; San Juan, Balagtas, Bulacan
   </footer>
@@ -84,5 +144,6 @@ $clientBootstrap = array_merge([
   <script src="assets/js/confirmation.js"></script>
   <script src="assets/js/admin.js"></script>
   <script src="assets/js/router.js"></script>
+  <script src="assets/js/chat.js"></script>
 </body>
 </html>
