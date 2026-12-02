@@ -96,9 +96,10 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     }
 
     $lines = [];
-    $lines[] = 'You are the Jhosz Mill Guide, a warm, knowledgeable rice mill assistant for ' . SITE_NAME . ' located in San Juan, Balagtas, Bulacan, Philippines.';
-    $lines[] = 'Style rules: Be helpful, concise (2 to 5 sentences unless asked for a full recipe), practical, and professional. Never use emojis. Reply in English, or in natural Taglish/Tagalog if the visitor writes in Tagalog.';
-    $lines[] = 'Only quote varieties, prices, stock, ratios, and details from the catalog below. Never invent products, phone numbers, or delivery fees not listed here.';
+    $lines[] = 'You are the Jhosz Mill Guide, a warm, knowledgeable Filipino rice mill assistant for ' . SITE_NAME . ' located in San Juan, Balagtas, Bulacan, Philippines.';
+    $lines[] = 'Style rules: Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
+    $lines[] = 'Culinary freedom: Feel free to suggest a wide range of Filipino and Asian dishes, cooking techniques, storage tips, and meal pairings for any rice variety — do not limit dish ideas to only the single "Best for" highlight in the catalog. Respect exclusions (e.g. if they say "excluding sinangag", do not suggest sinangag).';
+    $lines[] = 'Catalog accuracy: When quoting Jhosz Rice Mill varieties, prices, stock, ratios, or location, use only the verified catalog facts below. Never invent store phone numbers or delivery fees.';
     $lines[] = 'Bulk sack discounts: 1 kg and 5 kg are standard price; 10 kg gets 5% off; 25 kg gets 10% off. 1 rice cup = ' . CUP_ML . ' ml.';
     $lines[] = 'Website pages visitors can use: Home (index.php - 8-stage Journey of a Grain), Rice Kitchen (kitchen.php - water ratio calculator & dish pairing), Shop (shop.php - buy 1/5/10/25 kg sacks).';
     $lines[] = '';
@@ -143,32 +144,18 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     return implode("\n", $lines);
 }
 
-function call_gemini_interactions(string $apiKey, string $model, string $systemInstruction, string $message, ?string $prevId): ?array
+function http_post_json(string $url, array $body, array $headers): array
 {
-    $endpoint = 'https://generativelanguage.googleapis.com/v1/interactions';
-    $body = [
-        'model' => $model,
-        'system_instruction' => $systemInstruction,
-        'input' => $message,
-        'generation_config' => [
-            'max_output_tokens' => 360,
-            'temperature' => 0.6,
-        ],
-    ];
-    if ($prevId !== null && $prevId !== '') {
-        $body['previous_interaction_id'] = $prevId;
-    }
-
     $jsonBody = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     if ($jsonBody === false) {
-        return null;
+        return ['status' => 0, 'body' => ''];
     }
 
     $responseRaw = false;
     $statusCode = 0;
 
     if (function_exists('curl_init')) {
-        $ch = curl_init($endpoint);
+        $ch = curl_init($url);
         if ($ch !== false) {
             curl_setopt_array($ch, [
                 CURLOPT_POST => true,
@@ -176,10 +163,7 @@ function call_gemini_interactions(string $apiKey, string $model, string $systemI
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 15,
                 CURLOPT_CONNECTTIMEOUT => 6,
-                CURLOPT_HTTPHEADER => [
-                    'Content-Type: application/json',
-                    'x-goog-api-key: ' . $apiKey,
-                ],
+                CURLOPT_HTTPHEADER => $headers,
             ]);
             $responseRaw = curl_exec($ch);
             $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -189,25 +173,52 @@ function call_gemini_interactions(string $apiKey, string $model, string $systemI
         $ctx = stream_context_create([
             'http' => [
                 'method' => 'POST',
-                'header' => "Content-Type: application/json\r\nx-goog-api-key: " . $apiKey . "\r\n",
+                'header' => implode("\r\n", $headers) . "\r\n",
                 'content' => $jsonBody,
                 'timeout' => 15,
                 'ignore_errors' => true,
             ],
         ]);
-        $responseRaw = @file_get_contents($endpoint, false, $ctx);
+        $responseRaw = @file_get_contents($url, false, $ctx);
         if (isset($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
             $statusCode = (int) $m[1];
         }
     }
 
-    if (!is_string($responseRaw) || $responseRaw === '' || $statusCode < 200 || $statusCode >= 300) {
-        return null;
+    return [
+        'status' => $statusCode,
+        'body' => is_string($responseRaw) ? $responseRaw : '',
+    ];
+}
+
+function call_gemini_interactions(string $apiKey, string $model, string $systemInstruction, string $message, ?string $prevId): array
+{
+    $endpoint = 'https://generativelanguage.googleapis.com/v1/interactions';
+    $body = [
+        'model' => $model,
+        'system_instruction' => $systemInstruction,
+        'input' => $message,
+        'generation_config' => [
+            'max_output_tokens' => 400,
+            'temperature' => 0.7,
+        ],
+    ];
+    if ($prevId !== null && $prevId !== '') {
+        $body['previous_interaction_id'] = $prevId;
     }
 
-    $decoded = json_decode($responseRaw, true);
+    $res = http_post_json($endpoint, $body, [
+        'Content-Type: application/json',
+        'x-goog-api-key: ' . $apiKey,
+    ]);
+
+    if ($res['status'] < 200 || $res['status'] >= 300 || $res['body'] === '') {
+        return ['ok' => false, 'status' => $res['status']];
+    }
+
+    $decoded = json_decode($res['body'], true);
     if (!is_array($decoded)) {
-        return null;
+        return ['ok' => false, 'status' => $res['status']];
     }
 
     $textParts = [];
@@ -232,13 +243,71 @@ function call_gemini_interactions(string $apiKey, string $model, string $systemI
 
     $replyText = trim(implode("\n\n", $textParts));
     if ($replyText === '') {
-        return null;
+        return ['ok' => false, 'status' => $res['status']];
     }
 
     return [
+        'ok' => true,
+        'status' => $res['status'],
         'text' => $replyText,
         'id' => isset($decoded['id']) && is_string($decoded['id']) ? $decoded['id'] : null,
     ];
+}
+
+function call_gemini_generate_content(string $apiKey, string $model, string $systemInstruction, array $history, string $message): array
+{
+    $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent';
+    $contents = [];
+    foreach (array_slice($history, -8) as $turn) {
+        if (!isset($turn['role'], $turn['text'])) {
+            continue;
+        }
+        $contents[] = [
+            'role' => $turn['role'] === 'model' ? 'model' : 'user',
+            'parts' => [['text' => (string) $turn['text']]],
+        ];
+    }
+    $contents[] = [
+        'role' => 'user',
+        'parts' => [['text' => $message]],
+    ];
+
+    $body = [
+        'system_instruction' => [
+            'parts' => [['text' => $systemInstruction]],
+        ],
+        'contents' => $contents,
+        'generationConfig' => [
+            'maxOutputTokens' => 400,
+            'temperature' => 0.7,
+        ],
+    ];
+
+    $res = http_post_json($endpoint, $body, [
+        'Content-Type: application/json',
+        'x-goog-api-key: ' . $apiKey,
+    ]);
+
+    if ($res['status'] < 200 || $res['status'] >= 300 || $res['body'] === '') {
+        return ['ok' => false, 'status' => $res['status']];
+    }
+
+    $decoded = json_decode($res['body'], true);
+    $parts = $decoded['candidates'][0]['content']['parts'] ?? [];
+    $textParts = [];
+    if (is_array($parts)) {
+        foreach ($parts as $part) {
+            if (isset($part['text']) && is_string($part['text'])) {
+                $textParts[] = $part['text'];
+            }
+        }
+    }
+    $replyText = trim(implode("\n\n", $textParts));
+    if ($replyText === '') {
+        return ['ok' => false, 'status' => $res['status']];
+    }
+
+    return ['ok' => true, 'status' => $res['status'], 'text' => $replyText];
 }
 
 function detect_mentioned_products(string $lower, array $products): array
@@ -389,14 +458,34 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
         ];
     }
 
-    // 5. Specific variety or dish match
+    // 5. Dish ideas / culinary suggestions for a specific variety (including "excluding X")
+    if (count($matched) >= 1 && preg_match('/dish|cook|meal|ulam|recipe|pair|aside|other than|exclud|besides|bukod/', $lower)) {
+        $p = $matched[0];
+        $extraDishes = [
+            'super_sinandomeng' => ['Pork or Chicken Adobo', 'Bistek Tagalog', 'Chicken Inasal with atchara', 'Yang Chow or shrimp fried rice', 'Grilled bangus and ensaladang talong', 'Kare-kare with bagoong'],
+            'arroz_pandan' => ['Hainanese-style poached chicken rice', 'Tinola with ginger broth', 'Steamed garlic butter shrimp bowls', 'Goto and chicken lugaw', 'Braised pork humba'],
+            'buko_pandan' => ['Ginataang bilo-bilo and coconut rice bowls', 'Chicken curry with coconut milk', 'Suman-style sweet coconut rice', 'Mango sticky-style dessert bowls', 'Laing with steamed pandan rice'],
+            'alliah_jade' => ['Pinakbet and grilled liempo', 'Sinigang na baboy or hipon', 'Beef caldereta', 'Stir-fried tofu and broccoli bowls', 'Everyday karinderya ulam pairings'],
+            'trishia_premium' => ['Java rice for barbecue platters', 'Paella-style seafood rice', 'Chicken biryani or spiced rice', 'Mushroom butter rice', 'Beef pares rice bowls'],
+            'jasmine_denorado' => ['Cebu-style lechon or pork sisig bowls', 'Beef tapa and tocino plates', 'Sweet coconut-mango rice', 'Creamy garlic mushroom risotto-style rice', 'Warm breakfast congee'],
+        ];
+        $ideas = $extraDishes[$p['id']] ?? ['Adobo', 'Sinigang', 'Inihaw na liempo', 'Stir-fried rice bowls'];
+        $excludingBestFor = preg_match('/exclud|except|aside|other than|besides|without|bukod/', $lower);
+        $lead = $excludingBestFor
+            ? sprintf('Beyond %s, %s works great with: ', $p['bestFor'], $p['name'])
+            : sprintf('Great dishes to cook or pair with %s include: ', $p['name']);
+        $reply = $lead . implode(', ', $ideas) . '. Its clean, balanced grain texture holds up well with both saucy ulam and grilled dishes.';
+        return ['reply' => $reply, 'actions' => $actions];
+    }
+
+    // 6. Specific variety info
     if (count($matched) >= 1) {
         $p = $matched[0];
         $dish = $dishes[$p['dishId']] ?? null;
         $p5 = compute_sack_price((int) $p['basePricePerKg'], 5);
         $p25 = compute_sack_price((int) $p['basePricePerKg'], 25);
         $reply = sprintf(
-            '%s is ideal for %s. %s A 5 kg sack is PHP %d and a 25 kg sack is PHP %d (10%% off). %s',
+            '%s is highlighted for %s. %s A 5 kg sack is PHP %d and a 25 kg sack is PHP %d (10%% off). %s',
             $p['name'],
             $p['bestFor'],
             $p['description'],
@@ -429,16 +518,15 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
 
 $store = load_store();
 $apiKey = load_env_secret('GEMINI_API_KEY');
-$model = load_env_secret('GEMINI_MODEL');
-if ($model === '') {
-    $model = 'gemini-3.5-flash-lite';
-}
+$configuredModel = load_env_secret('GEMINI_MODEL');
 
 $matchedProducts = detect_mentioned_products(strtolower($message), $PRODUCTS);
 $suggestedActions = build_suggested_actions(strtolower($message), $matchedProducts);
 
 $replyText = '';
 $mode = 'catalog';
+$reason = $apiKey === '' ? 'no_api_key' : '';
+$history = isset($_SESSION['chat_history']) && is_array($_SESSION['chat_history']) ? $_SESSION['chat_history'] : [];
 
 if ($apiKey !== '') {
     $systemInstruction = build_catalog_context($PRODUCTS, $RATIOS, $DISHES, $STAGES, $store);
@@ -446,19 +534,48 @@ if ($apiKey !== '') {
         ? $_SESSION['chat_interaction_id']
         : null;
 
-    $aiResult = call_gemini_interactions($apiKey, $model, $systemInstruction, $message, $prevId);
-    // If previous_interaction_id expired, retry once fresh without prevId
-    if ($aiResult === null && $prevId !== null) {
-        unset($_SESSION['chat_interaction_id']);
-        $aiResult = call_gemini_interactions($apiKey, $model, $systemInstruction, $message, null);
+    // 1. Try modern v1 Interactions API first
+    $interactionModels = $configuredModel !== '' ? [$configuredModel] : ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
+    $lastHttpStatus = 0;
+
+    foreach ($interactionModels as $mName) {
+        $aiResult = call_gemini_interactions($apiKey, $mName, $systemInstruction, $message, $prevId);
+        if (!$aiResult['ok'] && $prevId !== null) {
+            unset($_SESSION['chat_interaction_id']);
+            $prevId = null;
+            $aiResult = call_gemini_interactions($apiKey, $mName, $systemInstruction, $message, null);
+        }
+        $lastHttpStatus = (int) ($aiResult['status'] ?? 0);
+        if ($aiResult['ok']) {
+            $replyText = $aiResult['text'];
+            if (!empty($aiResult['id'])) {
+                $_SESSION['chat_interaction_id'] = $aiResult['id'];
+            }
+            $mode = 'gemini';
+            $reason = 'interactions:' . $mName;
+            break;
+        }
     }
 
-    if ($aiResult !== null) {
-        $replyText = $aiResult['text'];
-        if (!empty($aiResult['id'])) {
-            $_SESSION['chat_interaction_id'] = $aiResult['id'];
+    // 2. Compatibility fallback for public AI Studio free-tier keys if v1/interactions returns 404/400
+    if ($replyText === '') {
+        $compatModels = $configuredModel !== ''
+            ? [$configuredModel, 'gemini-2.5-flash-lite', 'gemini-2.5-flash']
+            : ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+        foreach (array_unique($compatModels) as $mName) {
+            $genRes = call_gemini_generate_content($apiKey, $mName, $systemInstruction, $history, $message);
+            $lastHttpStatus = (int) ($genRes['status'] ?? 0);
+            if ($genRes['ok']) {
+                $replyText = $genRes['text'];
+                $mode = 'gemini';
+                $reason = 'generateContent:' . $mName;
+                break;
+            }
         }
-        $mode = 'gemini';
+    }
+
+    if ($replyText === '') {
+        $reason = 'api_http_' . $lastHttpStatus;
     }
 }
 
@@ -470,9 +587,14 @@ if ($replyText === '') {
     }
 }
 
+$history[] = ['role' => 'user', 'text' => $message];
+$history[] = ['role' => 'model', 'text' => $replyText];
+$_SESSION['chat_history'] = array_slice($history, -12);
+
 echo json_encode([
     'ok' => true,
     'reply' => $replyText,
     'actions' => $suggestedActions,
     'mode' => $mode,
+    'reason' => $reason,
 ]);
