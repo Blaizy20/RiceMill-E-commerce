@@ -667,8 +667,12 @@
 
     const mediaMap = (global.RICEMILL_DATA && global.RICEMILL_DATA.mediaFiles) || {};
     const resolvedSrc = opts.src || (opts.mediaKey && mediaMap[opts.mediaKey] ? mediaMap[opts.mediaKey] : "");
+    const CUTOUT_PATTERNS = /225826101|225835979|225851842|225859057|225911455|225934899|225941861|225948888/;
+
     if (resolvedSrc) {
-      const isVideo = /\.(mp4|webm|ogg)$/i.test(resolvedSrc) || opts.forceVideo;
+      const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(resolvedSrc);
+      const isCutout = CUTOUT_PATTERNS.test(resolvedSrc);
+
       if (isVideo) {
         const vid = document.createElement("video");
         vid.className = "real-media-el";
@@ -677,17 +681,25 @@
         vid.loop = true;
         vid.autoplay = true;
         vid.playsInline = true;
+        vid.onloadeddata = function () {
+          const fallbackSvg = slot.querySelector("svg.scene-svg");
+          if (fallbackSvg) fallbackSvg.remove();
+        };
         vid.onerror = function () {
           if (vid.parentNode) vid.parentNode.removeChild(vid);
         };
         slot.appendChild(vid);
       } else {
         const img = document.createElement("img");
-        img.className = "real-media-el";
+        img.className = "real-media-el" + (isCutout ? " real-media-contain" : "");
         img.loading = opts.eager ? "eager" : "lazy";
         img.decoding = "async";
         img.src = resolvedSrc;
-        img.alt = opts.label || type;
+        img.alt = opts.label || (opts.variety ? (opts.variety.replace(/_/g, " ") + " " + type) : type);
+        img.onload = function () {
+          const fallbackSvg = slot.querySelector("svg.scene-svg");
+          if (fallbackSvg) fallbackSvg.remove();
+        };
         img.onerror = function () {
           if (img.parentNode) img.parentNode.removeChild(img);
         };
@@ -710,7 +722,7 @@
       wrap.setAttribute("data-media", opts.mediaNote);
     }
 
-    const innerOpts = Object.assign({}, opts, { mediaNote: "", forceVideo: true });
+    const innerOpts = Object.assign({}, opts, { mediaNote: "" });
     const visualEl = makeVisual(type, innerOpts);
     wrap.appendChild(visualEl);
 

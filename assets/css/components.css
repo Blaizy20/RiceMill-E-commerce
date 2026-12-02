@@ -38,6 +38,17 @@
   display: block;
 }
 
+.visual-slot .real-media-el.real-media-contain {
+  object-fit: contain;
+  background: #ffffff;
+  padding: 0.45rem;
+}
+
+.video-frame-wrap.playing .real-media-el:not(.real-media-contain) {
+  animation: kenBurnsSlow 16s ease-in-out infinite;
+  transform-origin: center center;
+}
+
 .variety-mini-card:hover .visual-slot svg.scene-svg,
 .variety-mini-card:hover .visual-slot .real-media-el,
 .dish-card:hover .visual-slot svg.scene-svg,

@@ -5,32 +5,31 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-define('SITE_NAME', '[Mill Name]');
+define('SITE_NAME', 'Jhosz Rice Mill');
 define('CUP_ML', 240); // Editable: 1 rice cup measure in milliliters
 
-// Put real relative file paths here (e.g. "media/hero.mp4" or "media/sack-jasmine.jpg")
-// to replace the drawn sample visuals automatically.
+// Real media files mapped from media/ (auto-discovery also checks media/<key>.<ext> for empty slots)
 $MEDIA_FILES = [
     'hero' => '',
-    'sack-jasmine' => '',
-    'sack-premium_white' => '',
-    'sack-brown' => '',
-    'sack-red' => '',
-    'sack-black' => '',
-    'sack-malagkit' => '',
-    'grains-jasmine' => '',
-    'grains-premium_white' => '',
-    'grains-brown' => '',
-    'grains-red' => '',
-    'grains-black' => '',
-    'grains-malagkit' => '',
+    'sack-jasmine' => 'media/image_2026-11-20_230549357.png',
+    'sack-premium_white' => 'media/image_2026-11-20_230521648.png',
+    'sack-brown' => 'media/image_2026-11-20_230527905.png',
+    'sack-red' => 'media/image_2026-11-20_230501908.png',
+    'sack-black' => 'media/image_2026-11-20_230542629.png',
+    'sack-malagkit' => 'media/image_2026-11-20_230603423.png',
+    'grains-jasmine' => 'media/image_2026-11-20_225859057.png',
+    'grains-premium_white' => 'media/image_2026-11-20_225835979.png',
+    'grains-brown' => 'media/image_2026-11-20_225934899.png',
+    'grains-red' => 'media/image_2026-11-20_225851842.png',
+    'grains-black' => 'media/image_2026-11-20_225941861.png',
+    'grains-malagkit' => 'media/image_2026-11-20_225948888.png',
     'stage-0' => '',
     'stage-1' => '',
     'stage-2' => '',
     'stage-3' => '',
     'stage-4' => '',
     'stage-5' => '',
-    'stage-6' => '',
+    'stage-6' => 'media/image_2026-11-20_230102894.png',
     'stage-7' => '',
     'dish-sinangag' => '',
     'dish-arroz_caldo' => '',
@@ -43,7 +42,7 @@ $MEDIA_FILES = [
     'cooked-Sticky' => '',
     'miller' => '',
     'farm' => '',
-    'mill' => '',
+    'mill' => 'media/image_2026-11-20_230102894.png',
 ];
 
 $PRODUCTS = [

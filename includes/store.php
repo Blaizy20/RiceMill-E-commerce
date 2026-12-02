@@ -45,6 +45,18 @@ function get_default_store(): array
         ],
         'mediaAssets' => [
             [
+                'media' => 'Variety Sacks & Grain Close-ups (6 Varieties)',
+                'type' => 'Studio Photos (PNG)',
+                'location' => 'Home Offerings, Shop Cards, Product Page & Raw Slider',
+                'status' => 'Collected',
+            ],
+            [
+                'media' => 'Warehouse Sack Stack (Packaging & Mill)',
+                'type' => 'Warehouse Photo (PNG)',
+                'location' => 'Journey Stage 7 (Packaging), Product Origin & Miller Modal',
+                'status' => 'Collected',
+            ],
+            [
                 'media' => 'Dish Clip (6 Recipe Videos)',
                 'type' => 'Video / SVG Sim',
                 'location' => 'Rice Kitchen Modal, Product Page, Confirmation',
@@ -75,7 +87,7 @@ function get_default_store(): array
                 'status' => 'Collected',
             ],
             [
-                'media' => 'Stage Videos (8 Milling Clips)',
+                'media' => 'Stage Videos (Field, Harvest, Milling Clips)',
                 'type' => 'Video Loop + SVG',
                 'location' => 'Home Part 2 - Journey of a Grain',
                 'status' => 'Planned',

@@ -257,6 +257,11 @@ input {
   color: inherit;
 }
 
+input[type="range"] {
+  accent-color: var(--accent-fill);
+  cursor: pointer;
+}
+
 select {
   background-color: var(--bg-card);
   color: var(--text-dark);
@@ -853,6 +858,7 @@ body.show-media-notes [data-media]::before {
   }
 
   .video-frame-wrap.playing .scene-svg,
+  .video-frame-wrap.playing .real-media-el,
   .video-shimmer-layer,
   .hero-overlay-card,
   .timeline-step,
