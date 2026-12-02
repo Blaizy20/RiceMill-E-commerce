@@ -87,9 +87,9 @@ function get_default_store(): array
                 'status' => 'Collected',
             ],
             [
-                'media' => 'Hero & Journey Scroll-Scrub Sequence (200 Frames: Field, Harvest, Drying, Pre-cleaning)',
-                'type' => 'WebP Frame Sequence',
-                'location' => 'Home Hero, Journey of a Grain Stages 1-4 & Product Origin Timeline',
+                'media' => 'Hero & Journey Autoplay/Scroll-Scrub Sequence + Synced Audio (5 Stages)',
+                'type' => '500 WebP Frames + 5 WAV Tracks',
+                'location' => 'Home Hero, Journey Stages 1-4 & 7, Product Origin Timeline',
                 'status' => 'Collected',
             ],
         ],
