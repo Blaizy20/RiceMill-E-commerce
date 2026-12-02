@@ -70,65 +70,89 @@ $clientBootstrap = array_merge([
     </div>
   </div>
 
-  <!-- JHOSZ MILL GUIDE AI CHATBOT -->
-  <button
-    type="button"
-    id="mill-chat-launcher"
-    class="chat-launcher-btn"
-    aria-expanded="false"
-    aria-controls="mill-chat-panel"
-    onclick="toggleChatWidget()">
-    <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M3 4.5A2.5 2.5 0 0 1 5.5 2h9A2.5 2.5 0 0 1 17 4.5v7A2.5 2.5 0 0 1 14.5 14H8.6L4.5 17.5V14H5.5A2.5 2.5 0 0 1 3 11.5v-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-    </svg>
-    <span>Ask Mill Guide</span>
-  </button>
+  <!-- KUYA BEN — JHOSZ RICE MILL PERSONA CHATBOT -->
+  <div id="mill-chat-shell" class="chat-shell" data-open="false">
+    <button
+      type="button"
+      id="mill-chat-launcher"
+      class="chat-launcher-btn"
+      aria-expanded="false"
+      aria-controls="mill-chat-panel"
+      onclick="toggleChatWidget(true)">
+      <span class="chat-emblem chat-emblem-sm" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="26" height="26">
+          <circle cx="18" cy="18" r="17" fill="#2e5238" stroke="#e2c375" stroke-width="1.5"/>
+          <path d="M8 17.5 Q18 8.5 28 17.5 Z" fill="#e2c375"/>
+          <path d="M6.5 18.2 Q18 15 29.5 18.2" fill="none" stroke="#c9a24b" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M18 19.5 V29" stroke="#f4ecd8" stroke-width="1.4" stroke-linecap="round"/>
+          <ellipse cx="14.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(-32 14.5 22.5)" fill="#e2c375"/>
+          <ellipse cx="21.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(32 21.5 22.5)" fill="#e2c375"/>
+          <ellipse cx="14.2" cy="26.2" rx="2.4" ry="1.15" transform="rotate(-28 14.2 26.2)" fill="#e2c375"/>
+          <ellipse cx="21.8" cy="26.2" rx="2.4" ry="1.15" transform="rotate(28 21.8 26.2)" fill="#e2c375"/>
+        </svg>
+      </span>
+      <span class="chat-launcher-text">Ask Kuya Ben</span>
+    </button>
 
-  <section
-    id="mill-chat-panel"
-    class="chat-panel"
-    role="dialog"
-    aria-modal="false"
-    aria-labelledby="mill-chat-title"
-    inert>
-    <header class="chat-header">
-      <div>
-        <h2 id="mill-chat-title" class="chat-header-title">Jhosz Mill Guide</h2>
-        <p class="chat-header-sub">Varieties, water ratios &amp; bulk pricing</p>
-      </div>
-      <div class="chat-header-actions">
-        <button type="button" class="chat-icon-btn" onclick="resetChatConversation()" aria-label="Clear conversation">Clear</button>
-        <button type="button" class="chat-icon-btn" onclick="toggleChatWidget(false)" aria-label="Close Mill Guide">Close</button>
-      </div>
-    </header>
+    <section
+      id="mill-chat-panel"
+      class="chat-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="mill-chat-title"
+      inert>
+      <header class="chat-header">
+        <div class="chat-persona-id">
+          <span class="chat-emblem" aria-hidden="true">
+            <svg viewBox="0 0 36 36" width="36" height="36">
+              <circle cx="18" cy="18" r="17" fill="#2e5238" stroke="#e2c375" stroke-width="1.5"/>
+              <path d="M8 17.5 Q18 8.5 28 17.5 Z" fill="#e2c375"/>
+              <path d="M6.5 18.2 Q18 15 29.5 18.2" fill="none" stroke="#c9a24b" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M18 19.5 V29" stroke="#f4ecd8" stroke-width="1.4" stroke-linecap="round"/>
+              <ellipse cx="14.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(-32 14.5 22.5)" fill="#e2c375"/>
+              <ellipse cx="21.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(32 21.5 22.5)" fill="#e2c375"/>
+              <ellipse cx="14.2" cy="26.2" rx="2.4" ry="1.15" transform="rotate(-28 14.2 26.2)" fill="#e2c375"/>
+              <ellipse cx="21.8" cy="26.2" rx="2.4" ry="1.15" transform="rotate(28 21.8 26.2)" fill="#e2c375"/>
+            </svg>
+          </span>
+          <div>
+            <h2 id="mill-chat-title" class="chat-header-title">Kuya Ben</h2>
+            <p class="chat-header-sub">Head Miller &middot; <?= h(SITE_NAME) ?></p>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button type="button" class="chat-icon-btn" onclick="resetChatConversation()" aria-label="Clear conversation">Clear</button>
+          <button type="button" class="chat-icon-btn" onclick="toggleChatWidget(false)" aria-label="Close Kuya Ben chat">Close</button>
+        </div>
+      </header>
 
-    <div id="mill-chat-messages" class="chat-messages" aria-live="polite">
-      <div class="chat-msg-row chat-msg-bot">
-        <div class="chat-bubble chat-bubble-bot">
-          <p>Welcome to <?= h(SITE_NAME) ?>. Ask me about our six Trishia and Alliah rice varieties, 1 kg to 25 kg bulk prices, stock levels, or exact water ratios for your pot.</p>
+      <div id="mill-chat-messages" class="chat-messages" aria-live="polite">
+        <div class="chat-msg-row chat-msg-bot">
+          <div class="chat-bubble chat-bubble-bot">
+            <p>Magandang araw! I'm Kuya Ben, Head Miller at <?= h(SITE_NAME) ?> in Balagtas, Bulacan. Tell me what you're cooking or how many kilos you need, and I'll help you pick the right Trishia or Alliah sack.</p>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div id="mill-chat-chips" class="chat-quick-chips" aria-label="Suggested questions">
-      <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Which rice is best for sinangag?')">Best for sinangag</button>
-      <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What are your 25 kg bulk prices?')">25 kg bulk prices</button>
-      <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Water ratio for 3 cups of Jasmine Denorado')">Ratio for 3 cups</button>
-    </div>
+      <div id="mill-chat-chips" class="chat-quick-chips" aria-label="Suggested questions">
+        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What dishes can I cook with Sinandomeng besides sinangag?')">Sinandomeng dishes</button>
+        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What are your 25 kg bulk prices?')">25 kg bulk prices</button>
+        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Water ratio for 3 cups of Jasmine Denorado')">Ratio for 3 cups</button>
+      </div>
 
-    <form id="mill-chat-form" class="chat-input-form" onsubmit="handleChatSubmit(event)">
-      <label for="mill-chat-input" class="skip-link">Ask a question about Jhosz Rice Mill</label>
-      <input
-        type="text"
-        id="mill-chat-input"
-        class="chat-input"
-        maxlength="500"
-        autocomplete="off"
-        placeholder="Ask about varieties, prices, or cooking..."
-        required>
-      <button type="submit" id="mill-chat-send" class="btn-primary chat-send-btn">Send</button>
-    </form>
-  </section>
+      <form id="mill-chat-form" class="chat-input-form" onsubmit="handleChatSubmit(event)">
+        <label for="mill-chat-input" class="skip-link">Ask Kuya Ben a question about Jhosz Rice Mill</label>
+        <textarea
+          id="mill-chat-input"
+          class="chat-input"
+          rows="1"
+          maxlength="500"
+          placeholder="Ask Kuya Ben about rice, recipes, or sack prices..."
+          required></textarea>
+        <button type="submit" id="mill-chat-send" class="btn-primary chat-send-btn">Send</button>
+      </form>
+    </section>
+  </div>
 
   <footer class="site-footer">
     <?= h(SITE_NAME) ?> &middot; San Juan, Balagtas, Bulacan

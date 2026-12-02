@@ -1,10 +1,11 @@
-/* Jhosz Mill Guide AI Chatbot Widget Controller */
+/* Kuya Ben — Jhosz Rice Mill Morphing Persona Chatbot Controller */
 (function (global) {
   let isOpen = false;
   let isSending = false;
 
   function getEls() {
     return {
+      shell: document.getElementById("mill-chat-shell"),
       launcher: document.getElementById("mill-chat-launcher"),
       panel: document.getElementById("mill-chat-panel"),
       messages: document.getElementById("mill-chat-messages"),
@@ -13,6 +14,13 @@
       sendBtn: document.getElementById("mill-chat-send"),
       chips: document.getElementById("mill-chat-chips")
     };
+  }
+
+  function autoResizeInput(textarea) {
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const nextHeight = Math.min(textarea.scrollHeight, 124);
+    textarea.style.height = Math.max(42, nextHeight) + "px";
   }
 
   function scrollMessagesToBottom() {
@@ -70,18 +78,22 @@
 
   function toggleChatWidget(forceState) {
     const els = getEls();
-    if (!els.panel || !els.launcher) return;
+    if (!els.shell || !els.panel || !els.launcher) return;
     isOpen = typeof forceState === "boolean" ? forceState : !isOpen;
 
-    els.panel.classList.toggle("open", isOpen);
+    els.shell.classList.toggle("is-open", isOpen);
+    els.shell.setAttribute("data-open", isOpen ? "true" : "false");
     els.launcher.setAttribute("aria-expanded", isOpen ? "true" : "false");
-    els.launcher.classList.toggle("is-open", isOpen);
 
     if (isOpen) {
       els.panel.removeAttribute("inert");
       setTimeout(function () {
-        if (els.input) els.input.focus();
-      }, 60);
+        if (els.input) {
+          autoResizeInput(els.input);
+          els.input.focus();
+        }
+        scrollMessagesToBottom();
+      }, 220);
     } else {
       els.panel.setAttribute("inert", "");
     }
@@ -95,11 +107,14 @@
     if (els.chips) els.chips.hidden = true;
     appendMessage("user", text);
 
-    if (els.input) els.input.value = "";
+    if (els.input) {
+      els.input.value = "";
+      autoResizeInput(els.input);
+    }
     isSending = true;
     if (els.sendBtn) els.sendBtn.disabled = true;
 
-    const typingRow = appendMessage("bot", "Thinking...");
+    const typingRow = appendMessage("bot", "Kuya Ben is checking the mill ledger...");
     if (typingRow) typingRow.classList.add("chat-msg-typing");
 
     fetch("api/chat.php", {
@@ -114,12 +129,12 @@
           const sub = document.querySelector(".chat-header-sub");
           if (sub) {
             sub.textContent = data.mode === "gemini"
-              ? "AI Assistant · Varieties, recipes & pricing"
-              : "Catalog Guide · Varieties, ratios & pricing";
+              ? "Head Miller · Online now"
+              : "Head Miller · Jhosz Rice Mill";
           }
           appendMessage("bot", data.reply, data.actions || []);
         } else {
-          appendMessage("bot", (data && data.error) || "I could not reach the mill guide right now. Please try again.");
+          appendMessage("bot", (data && data.error) || "I could not answer right now. Please try again in a moment.");
         }
       })
       .catch(function () {
@@ -157,11 +172,30 @@
       els.messages.innerHTML = "";
       appendMessage(
         "bot",
-        "Welcome to Jhosz Rice Mill. Ask me about our six Trishia and Alliah rice varieties, 1 kg to 25 kg bulk prices, stock levels, or exact water ratios for your pot."
+        "Magandang araw! I'm Kuya Ben, Head Miller at Jhosz Rice Mill in Balagtas, Bulacan. Tell me what you're cooking or how many kilos you need, and I'll help you pick the right Trishia or Alliah sack."
       );
     }
     if (els.chips) els.chips.hidden = false;
   }
+
+  function wireInputListeners() {
+    const els = getEls();
+    if (!els.input || els.input.dataset.wired) return;
+    els.input.dataset.wired = "1";
+
+    els.input.addEventListener("input", function () {
+      autoResizeInput(els.input);
+    });
+
+    els.input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleChatSubmit(e);
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", wireInputListeners);
 
   window.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && isOpen) {

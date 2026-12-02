@@ -96,8 +96,8 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     }
 
     $lines = [];
-    $lines[] = 'You are the Jhosz Mill Guide, a warm, knowledgeable Filipino rice mill assistant for ' . SITE_NAME . ' located in San Juan, Balagtas, Bulacan, Philippines.';
-    $lines[] = 'Style rules: Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
+    $lines[] = 'You are Kuya Ben, the warm, experienced Head Miller at ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan, Philippines.';
+    $lines[] = 'Style rules: Speak like a friendly, practical Filipino rice miller who knows every grain by hand. Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
     $lines[] = 'Culinary freedom: Feel free to suggest a wide range of Filipino and Asian dishes, cooking techniques, storage tips, and meal pairings for any rice variety — do not limit dish ideas to only the single "Best for" highlight in the catalog. Respect exclusions (e.g. if they say "excluding sinangag", do not suggest sinangag).';
     $lines[] = 'Catalog accuracy: When quoting Jhosz Rice Mill varieties, prices, stock, ratios, or location, use only the verified catalog facts below. Never invent store phone numbers or delivery fees.';
     $lines[] = 'Bulk sack discounts: 1 kg and 5 kg are standard price; 10 kg gets 5% off; 25 kg gets 10% off. 1 rice cup = ' . CUP_ML . ' ml.';
@@ -497,9 +497,9 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
     }
 
     // 6. Greeting / General help
-    if (preg_match('/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang)/', $lower)) {
+    if (preg_match('/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang)|who are you|your name|sino ka/', $lower)) {
         return [
-            'reply' => 'Welcome to ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan. I can help you pick the right variety from our Trishia and Alliah lineup, check 1 kg to 25 kg prices, or calculate exact water ratios for your pot. What are you cooking today?',
+            'reply' => 'Magandang araw! I am Kuya Ben, Head Miller at ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan. Tell me what dish you are cooking, how many cups you are making, or what sack weight you need, and I will help you pick the right Trishia or Alliah variety.',
             'actions' => [
                 ['label' => 'Browse Shop', 'href' => 'shop.php'],
                 ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
