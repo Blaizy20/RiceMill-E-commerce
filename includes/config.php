@@ -10,7 +10,7 @@ define('CUP_ML', 240); // Editable: 1 rice cup measure in milliliters
 
 // Real media files mapped from media/ (auto-discovery also checks media/<key>.<ext> for empty slots)
 $MEDIA_FILES = [
-    'hero' => '',
+    'hero' => 'media/gemini_generated_video_e8a79464.mp4',
     'sack-super_sinandomeng' => 'media/image_2026-11-20_230521648.png',
     'sack-arroz_pandan' => 'media/image_2026-11-20_230555786.png',
     'sack-buko_pandan' => 'media/image_2026-11-20_230603423.png',
@@ -23,10 +23,10 @@ $MEDIA_FILES = [
     'grains-alliah_jade' => 'media/image_2026-11-20_225934899.png',
     'grains-trishia_premium' => 'media/image_2026-11-20_225851842.png',
     'grains-jasmine_denorado' => 'media/image_2026-11-20_225859057.png',
-    'stage-0' => '',
-    'stage-1' => '',
-    'stage-2' => '',
-    'stage-3' => '',
+    'stage-0' => 'media/gemini_generated_video_b98ea544.mp4#t=0,9.8',
+    'stage-1' => 'media/gemini_generated_video_b98ea544.mp4#t=10,19.8',
+    'stage-2' => 'media/gemini_generated_video_b98ea544.mp4#t=20,29.8',
+    'stage-3' => 'media/gemini_generated_video_b98ea544.mp4#t=30,39.5',
     'stage-4' => '',
     'stage-5' => '',
     'stage-6' => 'media/image_2026-11-20_230102894.png',
@@ -41,7 +41,7 @@ $MEDIA_FILES = [
     'cooked-Soft' => '',
     'cooked-Sticky' => '',
     'miller' => '',
-    'farm' => '',
+    'farm' => 'media/gemini_generated_video_e8a79464.mp4',
     'mill' => 'media/image_2026-11-20_230102894.png',
 ];
 

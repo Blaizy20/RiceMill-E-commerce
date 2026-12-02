@@ -44,7 +44,7 @@
   padding: 0.45rem;
 }
 
-.video-frame-wrap.playing .real-media-el:not(.real-media-contain) {
+.video-frame-wrap.playing img.real-media-el:not(.real-media-contain) {
   animation: kenBurnsSlow 16s ease-in-out infinite;
   transform-origin: center center;
 }
@@ -94,6 +94,10 @@
   pointer-events: none;
   z-index: 3;
   animation: lightShimmer 5s ease-in-out infinite;
+}
+
+.video-frame-wrap.has-real-video .video-shimmer-layer {
+  display: none;
 }
 
 .video-duration-badge {

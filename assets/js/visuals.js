@@ -641,6 +641,25 @@
     );
   }
 
+  function parseMediaSource(rawSrc) {
+    const str = String(rawSrc || "");
+    const match = str.match(/^(.*?)#t=([0-9.]+)(?:,([0-9.]+))?$/i);
+    if (!match) {
+      return { baseSrc: str, clipStart: 0, clipEnd: null };
+    }
+    const start = parseFloat(match[2]);
+    const end = match[3] !== undefined ? parseFloat(match[3]) : null;
+    return {
+      baseSrc: match[1],
+      clipStart: isNaN(start) ? 0 : Math.max(0, start),
+      clipEnd: (end !== null && !isNaN(end) && end > start) ? end : null
+    };
+  }
+
+  function isReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
   function makeVisual(type, options) {
     const opts = options || {};
     const ratio = opts.ratio || "16x9";
@@ -670,17 +689,64 @@
     const CUTOUT_PATTERNS = /225826101|225835979|225851842|225859057|225911455|225934899|225941861|225948888/;
 
     if (resolvedSrc) {
-      const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(resolvedSrc);
-      const isCutout = CUTOUT_PATTERNS.test(resolvedSrc);
+      const parsed = parseMediaSource(resolvedSrc);
+      const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(parsed.baseSrc);
+      const isCutout = CUTOUT_PATTERNS.test(parsed.baseSrc);
 
       if (isVideo) {
         const vid = document.createElement("video");
         vid.className = "real-media-el";
-        vid.src = resolvedSrc;
+        vid.preload = "metadata";
         vid.muted = true;
-        vid.loop = true;
-        vid.autoplay = true;
+        vid.defaultMuted = true;
+        vid.loop = parsed.clipEnd === null;
         vid.playsInline = true;
+        vid.setAttribute("playsinline", "");
+        vid.setAttribute("muted", "");
+        vid._baseSrc = parsed.baseSrc;
+        vid._clipStart = parsed.clipStart;
+        vid._clipEnd = parsed.clipEnd;
+        vid._userPaused = false;
+        vid._srcLoaded = false;
+
+        const reduced = isReducedMotion();
+        vid.autoplay = false;
+
+        function attachAndMaybePlay() {
+          if (!vid._srcLoaded) {
+            vid._srcLoaded = true;
+            vid.src = vid._baseSrc;
+            try { vid.load(); } catch (e) {}
+          }
+          if (!reduced && !vid._userPaused) {
+            const p = vid.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          }
+        }
+
+        vid.addEventListener("loadedmetadata", function () {
+          const startAt = vid._clipStart || 0;
+          if (startAt > 0 && isFinite(vid.duration) && startAt < vid.duration) {
+            try { vid.currentTime = startAt; } catch (e) {}
+          }
+          if (reduced || vid._userPaused) {
+            vid.pause();
+          } else {
+            const p = vid.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          }
+        });
+
+        vid.addEventListener("timeupdate", function () {
+          if (vid._clipEnd !== null && vid.currentTime >= vid._clipEnd - 0.08) {
+            try { vid.currentTime = vid._clipStart || 0; } catch (e) {}
+            if (!vid.paused) {
+              const p = vid.play();
+              if (p && typeof p.catch === "function") p.catch(function () {});
+            }
+          }
+        });
+
         vid.onloadeddata = function () {
           const fallbackSvg = slot.querySelector("svg.scene-svg");
           if (fallbackSvg) fallbackSvg.remove();
@@ -689,12 +755,38 @@
           if (vid.parentNode) vid.parentNode.removeChild(vid);
         };
         slot.appendChild(vid);
+
+        function scheduleVideoLoad() {
+          if ("IntersectionObserver" in window) {
+            const io = new IntersectionObserver(function (entries) {
+              for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+                if (entry.isIntersecting) {
+                  attachAndMaybePlay();
+                } else if (vid._srcLoaded && !vid.paused) {
+                  vid.pause();
+                }
+              }
+            }, { rootMargin: opts.eager ? "120px 0px" : "240px 0px", threshold: 0.05 });
+            io.observe(slot);
+          } else {
+            attachAndMaybePlay();
+          }
+        }
+
+        if (document.readyState === "complete") {
+          setTimeout(scheduleVideoLoad, 50);
+        } else {
+          window.addEventListener("load", function () {
+            setTimeout(scheduleVideoLoad, 50);
+          }, { once: true });
+        }
       } else {
         const img = document.createElement("img");
         img.className = "real-media-el" + (isCutout ? " real-media-contain" : "");
         img.loading = opts.eager ? "eager" : "lazy";
         img.decoding = "async";
-        img.src = resolvedSrc;
+        img.src = parsed.baseSrc;
         img.alt = opts.label || (opts.variety ? (opts.variety.replace(/_/g, " ") + " " + type) : type);
         img.onload = function () {
           const fallbackSvg = slot.querySelector("svg.scene-svg");
@@ -712,10 +804,6 @@
 
   function makeVideoFrame(type, options) {
     const opts = options || {};
-    const totalSec = opts.durationSec || 30;
-    let elapsedSec = opts.initialSec || 7;
-    let isPlaying = true;
-
     const wrap = document.createElement("div");
     wrap.className = "video-frame-wrap playing";
     if (opts.mediaNote) {
@@ -726,13 +814,14 @@
     const visualEl = makeVisual(type, innerOpts);
     wrap.appendChild(visualEl);
 
+    const realVid = visualEl.querySelector("video.real-media-el");
+
     const shimmer = document.createElement("div");
     shimmer.className = "video-shimmer-layer";
     wrap.appendChild(shimmer);
 
     const badge = document.createElement("div");
     badge.className = "video-duration-badge";
-    badge.textContent = formatSeconds(totalSec);
     wrap.appendChild(badge);
 
     const bar = document.createElement("div");
@@ -741,19 +830,161 @@
       '<button type="button" class="vframe-icon-btn vframe-play" aria-label="Pause preview clip">' +
         '<svg width="10" height="10" viewBox="0 0 10 10"><polygon points="2,1 9,5 2,9" fill="currentColor"/></svg>' +
       '</button>' +
-      '<div class="vframe-progress-track" role="slider" tabindex="0" aria-label="Video preview progress" aria-valuemin="0" aria-valuemax="' + totalSec + '" aria-valuenow="' + elapsedSec + '" aria-valuetext="' + formatSeconds(elapsedSec) + ' of ' + formatSeconds(totalSec) + '">' +
+      '<div class="vframe-progress-track" role="slider" tabindex="0" aria-label="Video preview progress" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="0:00 of 0:30">' +
         '<div class="vframe-progress-rail"><div class="vframe-progress-fill"></div></div>' +
       '</div>' +
-      '<span class="vframe-time">0:07 / ' + formatSeconds(totalSec) + '</span>' +
-      '<span class="vframe-vol" aria-hidden="true" style="display:inline-flex;align-items:center;">' +
-        '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M12 5 Q14 8 12 11" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>' +
-      '</span>';
+      '<span class="vframe-time">0:00 / 0:30</span>' +
+      (realVid
+        ? '<button type="button" class="vframe-icon-btn vframe-mute" aria-label="Unmute video audio"></button>'
+        : '<span class="vframe-vol" aria-hidden="true" style="display:inline-flex;align-items:center;">' +
+            '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M12 5 Q14 8 12 11" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>' +
+          '</span>');
     wrap.appendChild(bar);
 
     const playBtn = bar.querySelector(".vframe-play");
     const track = bar.querySelector(".vframe-progress-track");
     const fill = bar.querySelector(".vframe-progress-fill");
     const timeEl = bar.querySelector(".vframe-time");
+    const muteBtn = bar.querySelector(".vframe-mute");
+
+    if (realVid) {
+      wrap.classList.add("has-real-video");
+      wrap._baseSrc = realVid._baseSrc || "";
+
+      function getSegmentBounds() {
+        const start = realVid._clipStart || 0;
+        const vidDur = (isFinite(realVid.duration) && realVid.duration > 0) ? realVid.duration : (opts.durationSec || 10);
+        const end = (realVid._clipEnd !== null && realVid._clipEnd > start)
+          ? Math.min(realVid._clipEnd, vidDur)
+          : vidDur;
+        return { start: start, end: Math.max(start + 1, end), span: Math.max(1, end - start) };
+      }
+
+      function syncRealVideoUI() {
+        const b = getSegmentBounds();
+        const cur = global.clamp((realVid.currentTime || b.start) - b.start, 0, b.span);
+        const pct = global.clamp((cur / b.span) * 100, 0, 100);
+        const playing = !realVid.paused && !realVid.ended;
+
+        badge.textContent = formatSeconds(b.span);
+        fill.style.width = pct.toFixed(1) + "%";
+        timeEl.textContent = formatSeconds(cur) + " / " + formatSeconds(b.span);
+        track.setAttribute("aria-valuemax", String(Math.round(b.span)));
+        track.setAttribute("aria-valuenow", String(Math.round(cur)));
+        track.setAttribute("aria-valuetext", formatSeconds(cur) + " of " + formatSeconds(b.span));
+        playBtn.setAttribute("aria-label", playing ? "Pause video" : "Play video");
+        playBtn.innerHTML = playing
+          ? '<svg width="10" height="10" viewBox="0 0 10 10"><rect x="2" y="1" width="2.2" height="8" fill="currentColor"/><rect x="5.8" y="1" width="2.2" height="8" fill="currentColor"/></svg>'
+          : '<svg width="10" height="10" viewBox="0 0 10 10"><polygon points="2,1 9,5 2,9" fill="currentColor"/></svg>';
+        wrap.classList.toggle("playing", playing);
+
+        if (muteBtn) {
+          muteBtn.setAttribute("aria-label", realVid.muted ? "Unmute video audio" : "Mute video audio");
+          muteBtn.innerHTML = realVid.muted
+            ? '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M11.5 5.5 L15 10.5 M15 5.5 L11.5 10.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>'
+            : '<svg width="13" height="13" viewBox="0 0 16 16"><path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M12 5 Q14 8 12 11" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
+        }
+      }
+
+      playBtn.onclick = function (e) {
+        e.stopPropagation();
+        global.playClick();
+        if (!realVid._srcLoaded && realVid._baseSrc) {
+          realVid._srcLoaded = true;
+          realVid.src = realVid._baseSrc;
+          try { realVid.load(); } catch (err) {}
+        }
+        if (realVid.paused) {
+          realVid._userPaused = false;
+          const b = getSegmentBounds();
+          if (realVid.currentTime < b.start || realVid.currentTime >= b.end - 0.1) {
+            try { realVid.currentTime = b.start; } catch (err) {}
+          }
+          const p = realVid.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        } else {
+          realVid._userPaused = true;
+          realVid.pause();
+        }
+        syncRealVideoUI();
+      };
+
+      if (muteBtn) {
+        muteBtn.onclick = function (e) {
+          e.stopPropagation();
+          global.playClick();
+          realVid.muted = !realVid.muted;
+          syncRealVideoUI();
+        };
+      }
+
+      track.onclick = function (e) {
+        e.stopPropagation();
+        const r = track.getBoundingClientRect();
+        if (r.width > 0) {
+          const b = getSegmentBounds();
+          const ratioClick = global.clamp((e.clientX - r.left) / r.width, 0, 0.99);
+          try { realVid.currentTime = b.start + ratioClick * b.span; } catch (err) {}
+          syncRealVideoUI();
+        }
+      };
+
+      track.addEventListener("keydown", function (e) {
+        const b = getSegmentBounds();
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          e.preventDefault();
+          try { realVid.currentTime = global.clamp(realVid.currentTime + 2, b.start, b.end - 0.1); } catch (err) {}
+          syncRealVideoUI();
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          e.preventDefault();
+          try { realVid.currentTime = global.clamp(realVid.currentTime - 2, b.start, b.end - 0.1); } catch (err) {}
+          syncRealVideoUI();
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          try { realVid.currentTime = b.start; } catch (err) {}
+          syncRealVideoUI();
+        } else if (e.key === "End") {
+          e.preventDefault();
+          try { realVid.currentTime = b.end - 0.2; } catch (err) {}
+          syncRealVideoUI();
+        }
+      });
+
+      realVid.addEventListener("loadedmetadata", syncRealVideoUI);
+      realVid.addEventListener("timeupdate", syncRealVideoUI);
+      realVid.addEventListener("play", syncRealVideoUI);
+      realVid.addEventListener("pause", syncRealVideoUI);
+
+      wrap.setClipSegment = function (newStart, newEnd) {
+        realVid._clipStart = Math.max(0, Number(newStart) || 0);
+        realVid._clipEnd = (newEnd !== null && newEnd !== undefined && Number(newEnd) > realVid._clipStart)
+          ? Number(newEnd)
+          : null;
+        realVid.loop = realVid._clipEnd === null;
+        if (!realVid._srcLoaded && realVid._baseSrc) {
+          realVid._srcLoaded = true;
+          realVid.src = realVid._baseSrc;
+          try { realVid.load(); } catch (err) {}
+        }
+        if (realVid.readyState >= 1) {
+          try { realVid.currentTime = realVid._clipStart; } catch (err) {}
+        }
+        if (!isReducedMotion() && !realVid._userPaused) {
+          const p = realVid.play();
+          if (p && typeof p.catch === "function") p.catch(function () {});
+        }
+        syncRealVideoUI();
+      };
+
+      syncRealVideoUI();
+      return wrap;
+    }
+
+    const totalSec = opts.durationSec || 30;
+    let elapsedSec = opts.initialSec || 7;
+    let isPlaying = true;
+    badge.textContent = formatSeconds(totalSec);
+    track.setAttribute("aria-valuemax", String(totalSec));
 
     function syncBar() {
       const pct = global.clamp((elapsedSec / totalSec) * 100, 0, 100);
@@ -818,6 +1049,8 @@
 
     return wrap;
   }
+
+  global.parseMediaSource = parseMediaSource;
 
   global.formatSeconds = formatSeconds;
   global.makeVisual = makeVisual;

@@ -99,14 +99,31 @@
     if (captionEl) captionEl.textContent = stage.caption;
 
     if (holder) {
-      holder.innerHTML = "";
-      holder.appendChild(global.makeVideoFrame("stage", {
-        stageIndex: clampedIdx,
-        ratio: "16x9",
-        mediaKey: "stage-" + clampedIdx,
-        durationSec: 24,
-        initialSec: (clampedIdx * 3) % 20
-      }));
+      const mediaMap = (global.RICEMILL_DATA && global.RICEMILL_DATA.mediaFiles) || {};
+      const stageSrc = mediaMap["stage-" + clampedIdx] || "";
+      const parsed = typeof global.parseMediaSource === "function"
+        ? global.parseMediaSource(stageSrc)
+        : { baseSrc: stageSrc, clipStart: 0, clipEnd: null };
+      const existingFrame = holder.querySelector(".video-frame-wrap");
+
+      if (
+        existingFrame &&
+        parsed.baseSrc &&
+        existingFrame._baseSrc === parsed.baseSrc &&
+        typeof existingFrame.setClipSegment === "function"
+      ) {
+        existingFrame.setClipSegment(parsed.clipStart, parsed.clipEnd);
+      } else {
+        holder.innerHTML = "";
+        holder.appendChild(global.makeVideoFrame("stage", {
+          stageIndex: clampedIdx,
+          ratio: "16x9",
+          mediaKey: "stage-" + clampedIdx,
+          durationSec: 10,
+          initialSec: 0,
+          eager: true
+        }));
+      }
     }
 
     if (sticky) {

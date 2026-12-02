@@ -10,7 +10,7 @@ require_once __DIR__ . '/includes/header.php';
 
 <!-- PART 1: OFFERINGS -->
 <section class="container">
-  <div class="hero-wrap" data-media="Sample visual - will be replaced with a looping golden-hour aerial video of the rice mill and paddies">
+  <div class="hero-wrap" data-media="Live MP4 video - golden-hour sunrise rice paddy footage">
     <div id="home-hero-visual-slot"></div>
     <div class="hero-overlay-card">
       <h1 class="hero-headline">From the field to your table.</h1>
@@ -51,7 +51,7 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 
     <div class="journey-main">
-      <div id="journey-visual-holder" data-media="Sample visual - will be replaced with real documentary video footage for each of the 8 milling stages"></div>
+      <div id="journey-visual-holder" data-media="Journey Storytelling Media - live MP4 chapters for Stages 1-4, warehouse photo for Stage 7, SVG sims for remaining stages"></div>
 
       <div class="journey-info-panel">
         <h2 class="section-title" id="journey-stage-title"><?= h($STAGES[0]['title']) ?></h2>

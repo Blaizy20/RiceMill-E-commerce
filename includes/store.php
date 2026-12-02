@@ -87,10 +87,10 @@ function get_default_store(): array
                 'status' => 'Collected',
             ],
             [
-                'media' => 'Stage Videos (Field, Harvest, Milling Clips)',
-                'type' => 'Video Loop + SVG',
-                'location' => 'Home Part 2 - Journey of a Grain',
-                'status' => 'Planned',
+                'media' => 'Hero & Journey Storytelling Videos (Field, Harvest, Drying, Pre-cleaning)',
+                'type' => 'Video Loops (MP4)',
+                'location' => 'Home Hero, Journey of a Grain Stages 1-4 & Product Origin Timeline',
+                'status' => 'Collected',
             ],
         ],
     ];
