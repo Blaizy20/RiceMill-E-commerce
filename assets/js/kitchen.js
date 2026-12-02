@@ -148,10 +148,16 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function mountKitchen() {
+    kitchenCups = 2;
+    kitchenTexture = "Fluffy";
+    clearKitchenTimers();
     hydrateDishVisuals();
     updateKitchenCalc();
-  });
+  }
+
+  global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
+  global.RICEMILL_PAGES.kitchen = { mount: mountKitchen, unmount: clearKitchenTimers };
 
   global.changeKitchenCups = changeKitchenCups;
   global.setKitchenTexture = setKitchenTexture;

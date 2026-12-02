@@ -17,6 +17,7 @@ $clientBootstrap = array_merge([
     'cart' => $cartSummary,
 ], $extraClientData);
 ?>
+    <script id="ricemill-page-data" type="application/json"><?= json_encode($clientBootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
   </main>
 
   <!-- SLIDE-OUT CART DRAWER -->
@@ -83,14 +84,15 @@ $clientBootstrap = array_merge([
     <?= h(SITE_NAME) ?> - Interactive PHP multimedia website. Toggle Media Notes to inspect media slots.
   </footer>
 
-  <script>
-    window.RICEMILL_DATA = <?= json_encode($clientBootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;
-  </script>
   <script src="assets/js/audio.js"></script>
   <script src="assets/js/visuals.js"></script>
   <script src="assets/js/components.js"></script>
-  <?php if (!empty($pageScript)): ?>
-  <script src="assets/js/<?= h($pageScript) ?>"></script>
-  <?php endif; ?>
+  <script src="assets/js/home.js"></script>
+  <script src="assets/js/kitchen.js"></script>
+  <script src="assets/js/shop.js"></script>
+  <script src="assets/js/product.js"></script>
+  <script src="assets/js/confirmation.js"></script>
+  <script src="assets/js/admin.js"></script>
+  <script src="assets/js/router.js"></script>
 </body>
 </html>

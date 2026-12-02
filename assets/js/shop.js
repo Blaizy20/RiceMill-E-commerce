@@ -110,9 +110,8 @@
     global.addToCart(productId, sizeKg, 1, btnEl);
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    hydrateShopVisuals();
-  });
+  global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
+  global.RICEMILL_PAGES.shop = { mount: hydrateShopVisuals };
 
   global.selectShopSize = selectShopSize;
   global.addToCartFromShop = addToCartFromShop;

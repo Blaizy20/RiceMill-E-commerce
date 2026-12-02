@@ -3,6 +3,7 @@
   let currentStageIndex = 0;
   let journeyVoiceEnabled = false;
   let scrollTicking = false;
+  let isHomeMounted = false;
 
   function getStages() {
     return (global.RICEMILL_DATA && global.RICEMILL_DATA.stages) || [];
@@ -70,7 +71,7 @@
     let html = "";
     for (let i = 0; i < stages.length; i++) {
       html +=
-        '<button type="button" class="stage-dot-btn' + (i === 0 ? ' active' : '') + '" onclick="playClick(); goToStage(' + i + ')" aria-label="Go to Stage ' + (i + 1) + ': ' + stages[i].title + '">' +
+        '<button type="button" class="stage-dot-btn' + (i === 0 ? ' active' : '') + '"' + (i === 0 ? ' aria-current="step"' : '') + ' onclick="playClick(); goToStage(' + i + ')" aria-label="Go to Stage ' + (i + 1) + ': ' + stages[i].title + '">' +
           (i + 1) +
         '</button>';
     }
@@ -108,8 +109,10 @@
       }));
     }
 
-    if (sticky && !(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-      sticky.style.setProperty("--stage-bg", stage.bg);
+    if (sticky) {
+      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const stageColor = isDark ? (stage.bgDark || "#19211b") : stage.bg;
+      sticky.style.setProperty("--stage-bg", stageColor);
     }
 
     const pct = (clampedIdx / (stages.length - 1)) * 100;
@@ -118,14 +121,17 @@
 
     const dots = document.querySelectorAll("#journey-dots-row .stage-dot-btn");
     for (let i = 0; i < dots.length; i++) {
-      dots[i].classList.toggle("active", i === clampedIdx);
+      const isCurrent = i === clampedIdx;
+      dots[i].classList.toggle("active", isCurrent);
+      if (isCurrent) dots[i].setAttribute("aria-current", "step");
+      else dots[i].removeAttribute("aria-current");
     }
 
     if (journeyVoiceEnabled && global.speechSupported) {
       global.speakText("Stage " + (clampedIdx + 1) + ". " + stage.title + ". " + stage.caption);
     }
 
-    if (!global.isSoundMuted()) {
+    if (isHomeMounted && !global.isSoundMuted()) {
       global.startStageSound(stage.mood);
     }
   }
@@ -174,20 +180,19 @@
   function goToShopWithSound(e, href) {
     if (e) e.preventDefault();
     global.playPour();
+    const target = href || "shop.php";
     setTimeout(function () {
-      window.location.href = href || "shop.php";
-    }, 260);
+      if (typeof global.navigateTo === "function") {
+        global.navigateTo(target);
+      } else {
+        window.location.href = target;
+      }
+    }, 180);
   }
-
-  global.onGlobalSoundEnabled = function () {
-    const stages = getStages();
-    if (stages[currentStageIndex]) {
-      global.startStageSound(stages[currentStageIndex].mood);
-    }
-  };
 
   function syncJourneyOnScroll() {
     scrollTicking = false;
+    if (!isHomeMounted) return;
     const wrapper = document.getElementById("journey-wrapper");
     if (!wrapper) return;
     const rect = wrapper.getBoundingClientRect();
@@ -200,22 +205,49 @@
     }
   }
 
-  window.addEventListener("scroll", function () {
+  function onScroll() {
+    if (!isHomeMounted) return;
     if (!scrollTicking) {
       scrollTicking = true;
       requestAnimationFrame(syncJourneyOnScroll);
     }
-  }, { passive: true });
+  }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  function mountHome() {
+    isHomeMounted = true;
+    currentStageIndex = 0;
+    journeyVoiceEnabled = false;
+
     if (!global.speechSupported) {
       const unsup = document.getElementById("journey-voice-unsupported");
       if (unsup) unsup.hidden = false;
     }
+
+    global.onGlobalSoundEnabled = function () {
+      if (!isHomeMounted) return;
+      const stages = getStages();
+      if (stages[currentStageIndex]) {
+        global.startStageSound(stages[currentStageIndex].mood);
+      }
+    };
+
     renderHomeVisuals();
     renderJourneyDots();
     setStage(0);
-  });
+  }
+
+  function unmountHome() {
+    isHomeMounted = false;
+    journeyVoiceEnabled = false;
+    if (typeof global.stopStageSound === "function") {
+      global.stopStageSound();
+    }
+  }
+
+  global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
+  global.RICEMILL_PAGES.home = { mount: mountHome, unmount: unmountHome };
 
   global.scrollToJourney = scrollToJourney;
   global.goToStage = goToStage;

@@ -1,4 +1,4 @@
-/* Admin Page Controller: Accessible Tablist + Persistent Inventory, Orders & Media Library */
+/* Admin Page Controller: Accessible Tablist + Persistent Inventory, Orders & Direct Media Upload */
 (function (global) {
   const TAB_MAP = [
     { key: "inventory", tabId: "admin-tab-inv", panelId: "admin-panel-inventory" },
@@ -23,13 +23,20 @@
       }
       if (panelEl) {
         panelEl.hidden = !isSelected;
+        if (isSelected) {
+          panelEl.classList.remove("tab-panel-enter");
+          requestAnimationFrame(function () {
+            panelEl.classList.add("tab-panel-enter");
+          });
+        }
       }
     }
   }
 
   function initAdminTabKeyboard() {
     const tablist = document.getElementById("admin-tablist");
-    if (!tablist) return;
+    if (!tablist || tablist.dataset.kbBound) return;
+    tablist.dataset.kbBound = "1";
     tablist.addEventListener("keydown", function (e) {
       const currentIdx = TAB_MAP.findIndex(function (entry) {
         return document.activeElement && document.activeElement.id === entry.tabId;
@@ -147,6 +154,7 @@
       .then(function (data) {
         if (data && data.ok && data.store) {
           renderAdminStore(data.store);
+          if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
           if (successMsg) global.showToast(successMsg);
         }
       })
@@ -167,12 +175,63 @@
     postAdminAction({ action: "toggle_media_status", index: idx }, "Media library status updated.");
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    initAdminTabKeyboard();
-  });
+  function uploadSlotMedia(e) {
+    if (e) e.preventDefault();
+    const form = document.getElementById("media-upload-form");
+    const btn = document.getElementById("media-upload-btn");
+    const sel = document.getElementById("media-slot-select");
+    const fileInput = document.getElementById("media-file-input");
+    if (!form || !sel || !fileInput || !fileInput.files || !fileInput.files.length) {
+      global.showToast("Choose an image or video file first.");
+      return;
+    }
+
+    const fd = new FormData(form);
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+    }
+
+    fetch("api/upload_media.php", {
+      method: "POST",
+      body: fd
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data && data.ok) {
+          if (global.RICEMILL_DATA && global.RICEMILL_DATA.mediaFiles) {
+            global.RICEMILL_DATA.mediaFiles[data.slotKey] = data.path;
+            const keys = Object.keys(global.RICEMILL_DATA.mediaFiles);
+            const loaded = keys.filter(function (k) { return !!global.RICEMILL_DATA.mediaFiles[k]; }).length;
+            const badge = document.getElementById("admin-media-live-count");
+            if (badge) badge.textContent = loaded + "/" + keys.length;
+          }
+          const opt = sel.options[sel.selectedIndex];
+          if (opt) opt.textContent = data.slotKey + " (Loaded)";
+          fileInput.value = "";
+          if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
+          global.showToast("Uploaded " + data.slotKey + " — live across the site!");
+        } else {
+          global.showToast((data && data.error) || "Upload failed.");
+        }
+      })
+      .catch(function () {
+        global.showToast("Upload failed. Check file size and format.");
+      })
+      .finally(function () {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Upload Media";
+        }
+      });
+  }
+
+  global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
+  global.RICEMILL_PAGES.admin = { mount: initAdminTabKeyboard };
 
   global.switchAdminTab = switchAdminTab;
   global.adjustAdminStock = adjustAdminStock;
   global.updateAdminOrderStatus = updateAdminOrderStatus;
   global.toggleMediaAssetStatus = toggleMediaAssetStatus;
+  global.uploadSlotMedia = uploadSlotMedia;
 })(window);

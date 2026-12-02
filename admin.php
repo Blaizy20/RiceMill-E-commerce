@@ -6,17 +6,18 @@ require_once __DIR__ . '/includes/store.php';
 
 $store = load_store();
 $orderStatuses = ['Order placed', 'Milled and packed', 'Out for delivery', 'Delivered'];
+$loadedMediaCount = count(array_filter($MEDIA_FILES, static fn(string $v): bool => $v !== ''));
+$totalMediaSlots = count($MEDIA_FILES);
 
 $activePage = 'admin';
 $pageTitle = 'Mill & Media Admin';
-$pageScript = 'admin.js';
 
 require_once __DIR__ . '/includes/header.php';
 ?>
 
 <section class="container">
   <h1 class="section-title">Mill &amp; Media Administration</h1>
-  <p class="section-sub">Persistent PHP-backed management panel for stock levels, customer orders, and multimedia production status (saved in <code>data/store.json</code>).</p>
+  <p class="section-sub">Persistent PHP-backed management panel for stock levels, customer orders, and multimedia assets (saved in <code>data/store.json</code> and <code>media/</code>).</p>
 
   <div class="inline-controls stack-md" role="tablist" aria-label="Admin sections" id="admin-tablist">
     <button
@@ -43,7 +44,7 @@ require_once __DIR__ . '/includes/header.php';
       aria-controls="admin-panel-media"
       tabindex="-1"
       id="admin-tab-med"
-      onclick="playClick(); switchAdminTab('media')">Media Library</button>
+      onclick="playClick(); switchAdminTab('media')">Media Library (<span id="admin-media-live-count" class="tabular-nums"><?= $loadedMediaCount ?>/<?= $totalMediaSlots ?></span>)</button>
   </div>
 
   <div id="admin-panel-inventory" class="card" role="tabpanel" aria-labelledby="admin-tab-inv">
@@ -111,8 +112,29 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <div id="admin-panel-media" class="card" role="tabpanel" aria-labelledby="admin-tab-med" hidden data-media="Production Checklist - tracks real media assets to replace sample visuals">
-    <h2 class="section-heading-sm">Multimedia Production Library</h2>
+  <div id="admin-panel-media" class="card" role="tabpanel" aria-labelledby="admin-tab-med" hidden data-media="Production Checklist - upload real photos and videos directly into media/">
+    <h2 class="section-heading-sm">Upload Real Media to Any Slot</h2>
+    <p class="text-muted text-sm">Upload a JPG, PNG, WEBP, MP4, or WEBM file to immediately replace a sample SVG across the site (files are saved in <code>media/</code> and auto-detected on every page).</p>
+
+    <form id="media-upload-form" class="media-upload-bar" onsubmit="uploadSlotMedia(event)">
+      <div>
+        <label for="media-slot-select" class="control-label">Target Media Slot</label>
+        <select id="media-slot-select" name="slotKey" class="kitchen-select">
+          <?php foreach ($MEDIA_FILES as $key => $val): ?>
+            <option value="<?= h($key) ?>"><?= h($key) ?><?= $val !== '' ? ' (Loaded)' : ' (SVG Sample)' ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div>
+        <label for="media-file-input" class="control-label">Image or Video File</label>
+        <input type="file" id="media-file-input" name="mediaFile" class="media-file-input" accept=".jpg,.jpeg,.png,.webp,.mp4,.webm,image/*,video/*" required>
+      </div>
+      <div>
+        <button type="submit" id="media-upload-btn" class="btn-primary">Upload Media</button>
+      </div>
+    </form>
+
+    <h2 class="section-heading-sm">Multimedia Production Checklist</h2>
     <div class="table-scroll-wrap">
       <table class="admin-table">
         <thead>

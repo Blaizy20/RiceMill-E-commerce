@@ -175,8 +175,8 @@
           '<line class="anim-fall-2" x1="110" y1="5" x2="110" y2="42" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>' +
           '<line class="anim-fall-3" x1="135" y1="12" x2="135" y2="46" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>' +
           '<path d="M55 65 L165 65 L148 112 Q110 120 72 112 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
-          '<circle cx="92" cy="95" r="4" fill="#888888"/><circle cx="106" cy="98" r="4" fill="#888888"/>' +
-          '<circle cx="120" cy="94" r="4" fill="#888888"/><circle cx="112" cy="88" r="4" fill="#888888"/>' +
+          '<circle cx="92" cy="95" r="4" fill="var(--svg-grain-dot)"/><circle cx="106" cy="98" r="4" fill="var(--svg-grain-dot)"/>' +
+          '<circle cx="120" cy="94" r="4" fill="var(--svg-grain-dot)"/><circle cx="112" cy="88" r="4" fill="var(--svg-grain-dot)"/>' +
         '</svg>'
       );
     }
@@ -198,13 +198,13 @@
       return (
         '<svg width="240" height="135" viewBox="0 0 220 130" aria-hidden="true">' +
           '<g class="anim-spoon">' +
-            '<rect x="106" y="18" width="7" height="58" rx="3" fill="#595959" stroke="#121212" stroke-width="1.5"/>' +
-            '<ellipse cx="110" cy="78" rx="14" ry="8" fill="#8c8c8c" stroke="#121212" stroke-width="1.5"/>' +
+            '<rect x="106" y="18" width="7" height="58" rx="3" fill="var(--text-muted)" stroke="var(--pot-stroke)" stroke-width="1.5"/>' +
+            '<ellipse cx="110" cy="78" rx="14" ry="8" fill="var(--svg-grain-dot)" stroke="var(--pot-stroke)" stroke-width="1.5"/>' +
           '</g>' +
           '<path d="M52 70 L168 70 L150 114 Q110 122 70 114 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
-          '<circle class="anim-polish" cx="90" cy="96" r="5" fill="#8c6d46"/>' +
+          '<circle class="anim-polish" cx="90" cy="96" r="5" fill="var(--svg-warm-grain)"/>' +
           '<circle class="anim-polish" cx="110" cy="99" r="5" fill="var(--accent)"/>' +
-          '<circle class="anim-polish" cx="130" cy="95" r="5" fill="#8c6d46"/>' +
+          '<circle class="anim-polish" cx="130" cy="95" r="5" fill="var(--svg-warm-grain)"/>' +
         '</svg>'
       );
     }
@@ -216,7 +216,7 @@
             '<circle cx="110" cy="50" r="4.5" fill="var(--pot-stroke)"/>' +
             '<circle cx="128" cy="56" r="4.5" fill="var(--accent)"/>' +
             '<path d="M120 35 L152 18" stroke="var(--pot-stroke)" stroke-width="3.5" stroke-linecap="round"/>' +
-            '<polygon points="108,42 126,32 130,44" fill="#8c8c8c" stroke="var(--pot-stroke)" stroke-width="1.5"/>' +
+            '<polygon points="108,42 126,32 130,44" fill="var(--svg-grain-dot)" stroke="var(--pot-stroke)" stroke-width="1.5"/>' +
           '</g>' +
           '<path d="M48 78 L156 78 L142 104 L62 104 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
           '<line x1="154" y1="82" x2="195" y2="72" stroke="var(--pot-stroke)" stroke-width="4" stroke-linecap="round"/>' +
@@ -231,7 +231,7 @@
         '<circle cx="96" cy="78" r="3.5" fill="var(--accent)"/>' +
         '<circle cx="112" cy="70" r="3.5" fill="var(--accent)"/>' +
         '<circle cx="124" cy="80" r="3.5" fill="var(--accent)"/>' +
-        '<ellipse cx="110" cy="95" rx="64" ry="9" fill="#d8d8d8" stroke="var(--pot-stroke)" stroke-width="2"/>' +
+        '<ellipse cx="110" cy="95" rx="64" ry="9" fill="var(--svg-plate)" stroke="var(--pot-stroke)" stroke-width="2"/>' +
       '</svg>'
     );
   }
@@ -559,6 +559,7 @@
       .then(function (data) {
         if (data && data.ok && data.cart) {
           renderCartDrawer(data.cart);
+          if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
         }
         return data;
       })
@@ -577,6 +578,11 @@
       qty: qty || 1
     }).then(function (data) {
       if (data && data.ok) {
+        const navCartBtn = document.getElementById("cart-nav-btn");
+        if (navCartBtn) {
+          navCartBtn.classList.remove("cart-bump");
+          requestAnimationFrame(function () { navCartBtn.classList.add("cart-bump"); });
+        }
         showToast("Added " + sizeKg + " kg sack to cart.");
       }
     });
@@ -621,7 +627,13 @@
       .then(function (res) { return res.json(); })
       .then(function (data) {
         if (data && data.ok && data.redirect) {
-          window.location.href = data.redirect;
+          if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
+          toggleCartDrawer(false);
+          if (typeof global.navigateTo === "function") {
+            global.navigateTo(data.redirect, { force: true });
+          } else {
+            window.location.href = data.redirect;
+          }
         } else {
           if (btn) btn.disabled = false;
           showToast((data && data.error) || "Unable to complete checkout.");

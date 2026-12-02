@@ -1,16 +1,18 @@
-Place real media files (images and videos) inside this folder to replace the
-built-in SVG sample visuals across the website.
+Place real media files (JPG, PNG, WEBP, MP4, or WEBM) inside this folder
+using the exact slot key as the filename. The PHP site automatically detects
+and loads them across every page with zero code changes!
 
-Examples:
-- media/hero-field.mp4
-- media/sack-jasmine.jpg
-- media/grains-jasmine.mp4
-- media/stage-0.mp4 ... media/stage-7.mp4
-- media/dish-sinangag.jpg
-- media/miller-interview.mp4
+Supported filenames (auto-detected):
+- hero.mp4 (or hero.jpg / hero.webp)
+- sack-jasmine.jpg, sack-premium_white.jpg, sack-brown.jpg,
+  sack-red.jpg, sack-black.jpg, sack-malagkit.jpg
+- grains-jasmine.mp4 (or .jpg), grains-premium_white.*, grains-brown.*,
+  grains-red.*, grains-black.*, grains-malagkit.*
+- stage-0.mp4 ... stage-7.mp4 (or .jpg)
+- dish-sinangag.jpg, dish-arroz_caldo.jpg, dish-veggie_bowl.jpg,
+  dish-red_pilaf.jpg, dish-black_pudding.jpg, dish-biko.jpg
+- cooked-Fluffy.jpg, cooked-Soft.jpg, cooked-Sticky.jpg
+- miller.mp4 (or .jpg), farm.jpg, mill.jpg
 
-After placing files here, add their relative paths to $MEDIA_FILES inside:
-  includes/config.php
-
-If a file is missing or fails to load, the website automatically falls back to
-the layered SVG sample visual.
+You can also upload files directly from Admin -> Media Library in your browser.
+If any slot has no file yet, the site automatically displays the built-in SVG visual.

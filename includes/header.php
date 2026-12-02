@@ -18,15 +18,16 @@ $cartSummary = get_cart_summary();
   <link rel="stylesheet" href="assets/css/pages.css">
 </head>
 <body>
+  <div id="nav-progress-bar" class="nav-progress-bar" aria-hidden="true"></div>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
-  <header class="site-header" data-media="PHP Shared Header - sticky multi-page navigation with live session cart">
+  <header class="site-header" data-media="PHP Shared Header - sticky multi-page navigation with instant prefetch and live session cart">
     <a href="index.php" class="brand-title" aria-label="Go to Home page"><?= h(SITE_NAME) ?></a>
     <nav class="nav-links" aria-label="Main navigation">
-      <a href="index.php" class="btn-link nav-btn<?= $activePage === 'home' ? ' active' : '' ?>"<?= $activePage === 'home' ? ' aria-current="page"' : '' ?>>Home</a>
-      <a href="kitchen.php" class="btn-link nav-btn<?= $activePage === 'kitchen' ? ' active' : '' ?>"<?= $activePage === 'kitchen' ? ' aria-current="page"' : '' ?>>Rice Kitchen</a>
-      <a href="shop.php" class="btn-link nav-btn<?= ($activePage === 'shop' || $activePage === 'product') ? ' active' : '' ?>"<?= ($activePage === 'shop' || $activePage === 'product') ? ' aria-current="page"' : '' ?>>Shop</a>
-      <a href="admin.php" class="btn-link nav-btn<?= $activePage === 'admin' ? ' active' : '' ?>"<?= $activePage === 'admin' ? ' aria-current="page"' : '' ?>>Admin</a>
+      <a href="index.php" data-nav-page="home" class="btn-link nav-btn<?= $activePage === 'home' ? ' active' : '' ?>"<?= $activePage === 'home' ? ' aria-current="page"' : '' ?>>Home</a>
+      <a href="kitchen.php" data-nav-page="kitchen" class="btn-link nav-btn<?= $activePage === 'kitchen' ? ' active' : '' ?>"<?= $activePage === 'kitchen' ? ' aria-current="page"' : '' ?>>Rice Kitchen</a>
+      <a href="shop.php" data-nav-page="shop" class="btn-link nav-btn<?= ($activePage === 'shop' || $activePage === 'product') ? ' active' : '' ?>"<?= ($activePage === 'shop' || $activePage === 'product') ? ' aria-current="page"' : '' ?>>Shop</a>
+      <a href="admin.php" data-nav-page="admin" class="btn-link nav-btn<?= $activePage === 'admin' ? ' active' : '' ?>"<?= $activePage === 'admin' ? ' aria-current="page"' : '' ?>>Admin</a>
       <button type="button" class="btn-primary" id="cart-nav-btn" onclick="playClick(); toggleCartDrawer(true)" aria-label="Open shopping cart" aria-controls="cart-drawer" aria-expanded="false">
         Cart (<span id="nav-cart-count" class="tabular-nums"><?= (int) $cartSummary['count'] ?></span>)
       </button>

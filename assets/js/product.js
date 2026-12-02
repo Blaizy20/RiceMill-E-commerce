@@ -205,10 +205,13 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function mountProduct() {
     const prod = getActiveProduct();
     if (!prod) return;
     activeProductId = prod.id;
+    activeProductSizeKg = 5;
+    prodMiniCups = 2;
+    prodMiniTexture = "Fluffy";
 
     renderProdHeaderVisual();
     global.renderCookClip(document.getElementById("prod-cook-clip-container"), prod.dishId);
@@ -243,7 +246,17 @@
         mediaKey: "miller"
       }));
     }
-  });
+  }
+
+  function unmountProduct() {
+    const clip = document.getElementById("prod-cook-clip-container");
+    if (clip && typeof global.clearCookClipTimer === "function") {
+      global.clearCookClipTimer(clip);
+    }
+  }
+
+  global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
+  global.RICEMILL_PAGES.product = { mount: mountProduct, unmount: unmountProduct };
 
   global.setProdPageSize = setProdPageSize;
   global.addCurrentProductToCart = addCurrentProductToCart;

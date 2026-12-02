@@ -213,48 +213,55 @@ $STAGES = [
         'mood' => 0,
         'animType' => 'field',
         'bg' => '#eef3ef',
+        'bgDark' => '#19211b',
     ],
     [
         'title' => 'Harvest',
         'caption' => 'Mature panicles are reaped at peak field moisture so kernels do not shatter in the sun. Freshly threshed paddy grains are gathered into woven baskets for immediate transport.',
         'mood' => 1,
         'animType' => 'harvest',
-        'bg' => '#f2f0e8',
+        'bg' => '#f3f0e7',
+        'bgDark' => '#211f19',
     ],
     [
         'title' => 'Drying',
         'caption' => 'Freshly harvested palay holds over twenty percent moisture and must be gently dried down to fourteen percent. Controlled airflow prevents thermal cracks inside the kernel.',
         'mood' => 2,
         'animType' => 'drying',
-        'bg' => '#f4eee6',
+        'bg' => '#f5eee5',
+        'bgDark' => '#231e18',
     ],
     [
         'title' => 'Pre-cleaning',
         'caption' => 'Vibrating sieves and air aspirators separate straw, chaff, pebbles, and dust from the dried paddy. Only uniform, heavy rough rice moves forward to the hulling chamber.',
         'mood' => 3,
         'animType' => 'pre-cleaning',
-        'bg' => '#ececec',
+        'bg' => '#ededeb',
+        'bgDark' => '#1c1d1c',
     ],
     [
         'title' => 'Hulling',
         'caption' => 'Counter-rotating rubber rollers peel away the tough outer golden husk without crushing the inner kernel. This stage reveals nutrient-dense unpolished brown, red, or black rice.',
         'mood' => 4,
         'animType' => 'hulling',
-        'bg' => '#e6e4e0',
+        'bg' => '#ebe8e1',
+        'bgDark' => '#1f1d19',
     ],
     [
         'title' => 'Milling and Polishing',
         'caption' => 'For white varieties, gentle friction whiteners buff away the outer bran coat to expose the translucent pearl core. Whole-grain brown, red, and black varieties bypass this step.',
         'mood' => 5,
         'animType' => 'milling',
-        'bg' => '#e8ece9',
+        'bg' => '#e9eee9',
+        'bgDark' => '#1a201c',
     ],
     [
         'title' => 'Packaging',
         'caption' => 'Optical sorters inspect every kernel before automated scales weigh 1 kg to 25 kg woven sacks. Each sack is stamped with its harvest batch QR code for full kitchen traceability.',
         'mood' => 6,
         'animType' => 'packaging',
-        'bg' => '#eff1ef',
+        'bg' => '#eef0ed',
+        'bgDark' => '#1b1e1b',
     ],
     [
         'title' => 'Cooked Bowl',
@@ -262,8 +269,41 @@ $STAGES = [
         'mood' => 7,
         'animType' => 'cooked',
         'bg' => '#e6efe8',
+        'bgDark' => '#18221b',
     ],
 ];
+
+function resolve_media_files(array $configured): array
+{
+    $mediaDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'media';
+    $videoFirstKeys = ['hero', 'miller'];
+    $resolved = $configured;
+
+    foreach ($configured as $key => $path) {
+        if ($path !== '') {
+            continue;
+        }
+        $preferVideo = in_array($key, $videoFirstKeys, true)
+            || str_starts_with($key, 'stage-')
+            || str_starts_with($key, 'grains-');
+        $exts = $preferVideo
+            ? ['mp4', 'webm', 'jpg', 'jpeg', 'png', 'webp']
+            : ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'webm'];
+
+        foreach ($exts as $ext) {
+            $candidate = $mediaDir . DIRECTORY_SEPARATOR . $key . '.' . $ext;
+            if (is_file($candidate)) {
+                $mtime = (int) @filemtime($candidate);
+                $resolved[$key] = 'media/' . $key . '.' . $ext . ($mtime > 0 ? '?v=' . $mtime : '');
+                break;
+            }
+        }
+    }
+
+    return $resolved;
+}
+
+$MEDIA_FILES = resolve_media_files($MEDIA_FILES);
 
 function h(string $str): string
 {

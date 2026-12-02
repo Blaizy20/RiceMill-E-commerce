@@ -23,7 +23,7 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
+  function mountConfirmation() {
     const data = global.RICEMILL_DATA || {};
     const conf = data.confirmation || {
       firstProductId: "jasmine",
@@ -48,7 +48,17 @@
     }
 
     global.renderCookClip(document.getElementById("conf-cook-clip-container"), conf.dishId);
-  });
+  }
+
+  function unmountConfirmation() {
+    const clip = document.getElementById("conf-cook-clip-container");
+    if (clip && typeof global.clearCookClipTimer === "function") {
+      global.clearCookClipTimer(clip);
+    }
+  }
+
+  global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
+  global.RICEMILL_PAGES.confirmation = { mount: mountConfirmation, unmount: unmountConfirmation };
 
   global.advanceOrderTracker = advanceOrderTracker;
 })(window);

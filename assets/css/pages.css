@@ -1,10 +1,11 @@
 /* HOME PART 1: HERO & OFFERINGS */
 .hero-wrap {
   position: relative;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
-  margin-bottom: 2.25rem;
+  margin-bottom: 2.5rem;
   border: 1px solid var(--border-gray);
+  box-shadow: var(--shadow-soft);
 }
 
 .hero-overlay-card {
@@ -14,12 +15,13 @@
   transform: translate(-50%, -50%);
   z-index: 10;
   background: var(--hero-card-bg);
+  backdrop-filter: blur(6px);
   border: 1px solid var(--border-gray);
-  padding: 1.75rem 2rem;
-  max-width: 580px;
+  padding: 1.9rem 2.2rem;
+  max-width: 600px;
   width: 90%;
   text-align: center;
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: var(--shadow-elevated);
   animation: heroFadeSlide 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -36,14 +38,14 @@
 }
 
 .hero-headline {
-  font-size: clamp(1.65rem, 3vw, 2.15rem);
+  font-size: clamp(1.85rem, 3.4vw, 2.55rem);
   color: var(--text-black);
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.55rem;
 }
 
 .hero-sub {
   color: var(--text-muted);
-  margin: 0 auto 1.15rem;
+  margin: 0 auto 1.25rem;
   max-width: 52ch;
 }
 
@@ -54,17 +56,20 @@
   gap: 0.55rem;
   cursor: pointer;
   width: 100%;
-  padding: 0.85rem;
+  padding: 0.9rem;
   text-decoration: none;
   color: inherit;
 }
 
 .variety-mini-card:hover {
   border-color: var(--accent);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-hover);
 }
 
 .variety-mini-name {
-  font-size: 1rem;
+  font-family: var(--font-display);
+  font-size: 1.06rem;
   color: var(--text-black);
 }
 
@@ -76,21 +81,21 @@
 
 .journey-sticky {
   position: sticky;
-  top: 56px;
-  height: calc(100vh - 56px);
+  top: 60px;
+  height: calc(100vh - 60px);
   background-color: var(--stage-bg);
-  transition: background-color 320ms ease;
+  transition: background-color 360ms ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.15rem 1.5rem;
+  padding: 1.25rem 1.5rem;
   border-top: 1px solid var(--border-gray);
   border-bottom: 1px solid var(--border-gray);
   overflow: hidden;
 }
 
 .journey-top-bar {
-  max-width: 1060px;
+  max-width: 1080px;
   width: 100%;
   margin: 0 auto;
   display: flex;
@@ -101,38 +106,38 @@
 }
 
 .journey-main {
-  max-width: 1060px;
+  max-width: 1080px;
   width: 100%;
   margin: 0 auto;
   display: grid;
   grid-template-columns: 1.35fr 1fr;
-  gap: 1.5rem;
+  gap: 1.65rem;
   align-items: center;
   flex: 1;
   min-height: 0;
 }
 
 .journey-info-panel {
-  background: var(--bg-white);
+  background: var(--bg-card);
   border: 1px solid var(--border-gray);
-  padding: 1.5rem;
-  border-radius: 8px;
+  padding: 1.65rem;
+  border-radius: 10px;
   box-shadow: var(--shadow-soft);
 }
 
 .journey-caption {
   font-size: 1rem;
-  margin-top: 0.5rem;
+  margin-top: 0.55rem;
 }
 
 .journey-hint {
   font-size: 0.8rem;
   color: var(--text-muted);
-  margin-top: 0.85rem;
+  margin-top: 0.9rem;
 }
 
 .journey-bottom-bar {
-  max-width: 1060px;
+  max-width: 1080px;
   width: 100%;
   margin: 0 auto;
   display: flex;
@@ -154,9 +159,9 @@
 
 .progress-line-fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-fill);
   width: 0%;
-  transition: width 200ms ease;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .progress-grain-marker {
@@ -164,7 +169,7 @@
   top: 50%;
   left: 0%;
   transform: translate(-50%, -50%);
-  transition: left 200ms ease;
+  transition: left 220ms cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
 
@@ -188,9 +193,9 @@
 }
 
 .stage-dot-btn.active {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
-  border-color: var(--accent);
+  border-color: var(--accent-fill);
 }
 
 /* HOME PART 3: REDIRECT TO SHOP */
@@ -214,21 +219,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.85rem;
-  padding: 1.25rem;
+  padding: 1.35rem;
   width: 100%;
   height: 100%;
   border: 2px solid var(--accent);
   background: var(--accent-soft);
-  border-radius: 8px;
+  border-radius: 10px;
   text-decoration: none;
   color: inherit;
-  transition: transform var(--trans), background-color var(--trans-state), box-shadow var(--trans-state);
+  transition: transform var(--trans), background-color var(--trans-state), box-shadow var(--trans);
 }
 
 .sack-cta-btn:hover {
-  transform: scale(1.02);
+  transform: translateY(-3px) scale(1.015);
   background: var(--accent-soft-hover);
-  box-shadow: var(--shadow-soft);
+  box-shadow: var(--shadow-hover);
 }
 
 .sack-cta-visual {
@@ -237,7 +242,8 @@
 }
 
 .sack-cta-label {
-  font-size: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
   font-weight: 700;
   color: var(--accent-dark);
 }
@@ -246,7 +252,7 @@
 .kitchen-layout {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
-  gap: 1.5rem;
+  gap: 1.65rem;
   align-items: start;
 }
 
@@ -264,12 +270,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Flat tinted summary bands instead of nested .card boxes */
 .calc-summary-band {
   background: var(--bg-light);
   border-top: 1px solid var(--border-gray);
   border-bottom: 1px solid var(--border-gray);
-  padding: 0.9rem 0.75rem;
+  padding: 0.95rem 0.75rem;
   margin: 1rem 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -278,9 +283,10 @@
 }
 
 .calc-metric-label {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
 .calc-metric-val {
@@ -291,8 +297,8 @@
 
 .miller-tip-band {
   background: var(--accent-soft);
-  padding: 0.85rem 1rem;
-  border-radius: 6px;
+  padding: 0.9rem 1.05rem;
+  border-radius: 8px;
   margin-bottom: 1rem;
   font-size: 0.92rem;
 }
@@ -310,6 +316,12 @@
   padding-top: 1rem;
 }
 
+.dish-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+
 .dish-card.dimmed {
   opacity: 0.3;
   transform: scale(0.98);
@@ -322,7 +334,7 @@
 
 /* SHOP PAGE */
 .shop-video-slot {
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
 }
 
 .shop-sack-preview {
@@ -340,7 +352,7 @@
 }
 
 .shop-price-val {
-  font-size: 1.25rem;
+  font-size: 1.28rem;
   color: var(--text-black);
 }
 
@@ -357,7 +369,7 @@
 }
 
 .product-price-val {
-  font-size: 1.5rem;
+  font-size: 1.55rem;
   color: var(--text-black);
 }
 
@@ -373,6 +385,13 @@
   margin: 0 auto;
 }
 
+@media (pointer: coarse) {
+  .stage-dot-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 780px) {
   .journey-main,
   .kitchen-layout {
@@ -381,7 +400,7 @@
 
   .journey-sticky {
     height: auto;
-    min-height: calc(100vh - 56px);
+    min-height: calc(100vh - 60px);
     padding: 1rem;
   }
 
