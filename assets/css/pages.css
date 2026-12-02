@@ -125,6 +125,59 @@
   box-shadow: var(--shadow-soft);
 }
 
+@keyframes stageCopySwap {
+  from {
+    opacity: 0.35;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.journey-info-panel.stage-copy-swap {
+  animation: stageCopySwap 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* SCROLL-SCRUBBED CINEMATIC CANVAS STAGE */
+.scrub-stage-slot {
+  border-radius: 10px;
+  border: 1px solid var(--border-gray);
+  box-shadow: var(--shadow-soft);
+  background: var(--surface-player-deep);
+}
+
+.hero-wrap .scrub-stage-slot {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.scrub-poster-fallback {
+  z-index: 1;
+}
+
+.scrub-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 2;
+}
+
+.journey-static-stage {
+  border-radius: 10px;
+  border: 1px solid var(--border-gray);
+  box-shadow: var(--shadow-soft);
+}
+
+.journey-static-stage .real-media-el {
+  transition: transform 140ms linear;
+  will-change: transform;
+}
+
 .journey-caption {
   font-size: 1rem;
   margin-top: 0.55rem;
@@ -161,7 +214,7 @@
   height: 100%;
   background: var(--accent-fill);
   width: 0%;
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 60ms linear;
 }
 
 .progress-grain-marker {
@@ -169,7 +222,7 @@
   top: 50%;
   left: 0%;
   transform: translate(-50%, -50%);
-  transition: left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: left 60ms linear;
   pointer-events: none;
 }
 

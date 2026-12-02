@@ -70,18 +70,8 @@ $clientBootstrap = array_merge([
     </div>
   </div>
 
-  <!-- FIXED FLOATING CONTROLS DOCK -->
-  <div class="floating-controls-dock">
-    <div class="floating-audio" data-media="Web Audio Synthesizer - global mute and volume controller">
-      <button type="button" id="sound-toggle-btn" onclick="toggleGlobalSound()">Sound: Off</button>
-      <label for="sound-vol-slider" class="floating-vol-label">Vol</label>
-      <input type="range" id="sound-vol-slider" class="floating-vol-slider" min="0" max="100" value="65" oninput="updateSoundVolume(this.value)" aria-label="Master sound volume">
-    </div>
-    <button type="button" class="floating-media-notes" id="media-notes-btn" onclick="playClick(); toggleMediaNotes()">Media Notes</button>
-  </div>
-
   <footer class="site-footer">
-    <?= h(SITE_NAME) ?> - Interactive PHP multimedia website. Toggle Media Notes to inspect media slots.
+    <?= h(SITE_NAME) ?> &middot; San Juan, Balagtas, Bulacan
   </footer>
 
   <script src="assets/js/audio.js"></script>

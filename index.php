@@ -10,12 +10,12 @@ require_once __DIR__ . '/includes/header.php';
 
 <!-- PART 1: OFFERINGS -->
 <section class="container">
-  <div class="hero-wrap" data-media="Live MP4 video - golden-hour sunrise rice paddy footage">
+  <div class="hero-wrap">
     <div id="home-hero-visual-slot"></div>
     <div class="hero-overlay-card">
       <h1 class="hero-headline">From the field to your table.</h1>
-      <p class="hero-sub">Explore how <?= h(SITE_NAME) ?> harvests, mills, and pairs six local rice varieties through interactive sound, motion, and cooking guides.</p>
-      <button type="button" class="btn-primary" onclick="playClick(); scrollToJourney()">Begin the journey</button>
+      <p class="hero-sub">Explore how <?= h(SITE_NAME) ?> harvests, mills, and pairs six local rice varieties through scroll-driven storytelling and cooking guides.</p>
+      <button type="button" class="btn-primary" onclick="scrollToJourney()">Begin the journey</button>
     </div>
   </div>
 
@@ -42,21 +42,19 @@ require_once __DIR__ . '/includes/header.php';
         <strong>Journey of a Grain</strong>
         <span class="tag tabular-nums" id="journey-stage-counter">Stage 1 of 8</span>
       </div>
-      <div class="inline-controls" data-media="Speech Synthesis + Web Audio - stage narration and ambient mill sound">
-        <button type="button" id="journey-voice-btn" onclick="toggleJourneyVoice()">Voice: Off</button>
-        <span id="journey-voice-unsupported" class="text-xs text-muted" hidden>Voice narration is not supported in this browser</span>
-        <button type="button" onclick="playClick(); stepStage(-1)" aria-label="Previous journey stage">Previous</button>
-        <button type="button" onclick="playClick(); stepStage(1)" aria-label="Next journey stage">Next</button>
+      <div class="inline-controls">
+        <button type="button" onclick="stepStage(-1)" aria-label="Previous journey stage">Previous</button>
+        <button type="button" onclick="stepStage(1)" aria-label="Next journey stage">Next</button>
       </div>
     </div>
 
     <div class="journey-main">
-      <div id="journey-visual-holder" data-media="Journey Storytelling Media - live MP4 chapters for Stages 1-4, warehouse photo for Stage 7, SVG sims for remaining stages"></div>
+      <div id="journey-visual-holder"></div>
 
       <div class="journey-info-panel">
         <h2 class="section-title" id="journey-stage-title"><?= h($STAGES[0]['title']) ?></h2>
         <p id="journey-stage-caption" class="journey-caption"><?= h($STAGES[0]['caption']) ?></p>
-        <p class="journey-hint">Scroll down or select a numbered stage below to move through all eight steps.</p>
+        <p class="journey-hint">Scroll smoothly up or down to move through each harvest and milling stage, or select a step below.</p>
       </div>
     </div>
 

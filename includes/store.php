@@ -87,8 +87,8 @@ function get_default_store(): array
                 'status' => 'Collected',
             ],
             [
-                'media' => 'Hero & Journey Storytelling Videos (Field, Harvest, Drying, Pre-cleaning)',
-                'type' => 'Video Loops (MP4)',
+                'media' => 'Hero & Journey Scroll-Scrub Sequence (200 Frames: Field, Harvest, Drying, Pre-cleaning)',
+                'type' => 'WebP Frame Sequence',
                 'location' => 'Home Hero, Journey of a Grain Stages 1-4 & Product Origin Timeline',
                 'status' => 'Collected',
             ],
