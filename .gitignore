@@ -7,6 +7,7 @@ data/store.json
 # Agent & local tooling directories
 .agent/
 .agents/
+.codex/
 
 # Environment & secrets
 .env

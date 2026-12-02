@@ -684,6 +684,8 @@
       } else {
         const img = document.createElement("img");
         img.className = "real-media-el";
+        img.loading = opts.eager ? "eager" : "lazy";
+        img.decoding = "async";
         img.src = resolvedSrc;
         img.alt = opts.label || type;
         img.onerror = function () {
@@ -724,11 +726,11 @@
     const bar = document.createElement("div");
     bar.className = "video-control-bar";
     bar.innerHTML =
-      '<button type="button" class="vframe-icon-btn vframe-play" aria-label="Play or pause preview clip">' +
+      '<button type="button" class="vframe-icon-btn vframe-play" aria-label="Pause preview clip">' +
         '<svg width="10" height="10" viewBox="0 0 10 10"><polygon points="2,1 9,5 2,9" fill="currentColor"/></svg>' +
       '</button>' +
-      '<div class="vframe-progress-track" role="slider" aria-label="Video progress">' +
-        '<div class="vframe-progress-fill"></div>' +
+      '<div class="vframe-progress-track" role="slider" tabindex="0" aria-label="Video preview progress" aria-valuemin="0" aria-valuemax="' + totalSec + '" aria-valuenow="' + elapsedSec + '" aria-valuetext="' + formatSeconds(elapsedSec) + ' of ' + formatSeconds(totalSec) + '">' +
+        '<div class="vframe-progress-rail"><div class="vframe-progress-fill"></div></div>' +
       '</div>' +
       '<span class="vframe-time">0:07 / ' + formatSeconds(totalSec) + '</span>' +
       '<span class="vframe-vol" aria-hidden="true" style="display:inline-flex;align-items:center;">' +
@@ -745,6 +747,9 @@
       const pct = global.clamp((elapsedSec / totalSec) * 100, 0, 100);
       fill.style.width = pct.toFixed(1) + "%";
       timeEl.textContent = formatSeconds(elapsedSec) + " / " + formatSeconds(totalSec);
+      track.setAttribute("aria-valuenow", String(elapsedSec));
+      track.setAttribute("aria-valuetext", formatSeconds(elapsedSec) + " of " + formatSeconds(totalSec));
+      playBtn.setAttribute("aria-label", isPlaying ? "Pause preview clip" : "Play preview clip");
       playBtn.innerHTML = isPlaying
         ? '<svg width="10" height="10" viewBox="0 0 10 10"><rect x="2" y="1" width="2.2" height="8" fill="currentColor"/><rect x="5.8" y="1" width="2.2" height="8" fill="currentColor"/></svg>'
         : '<svg width="10" height="10" viewBox="0 0 10 10"><polygon points="2,1 9,5 2,9" fill="currentColor"/></svg>';
@@ -767,10 +772,34 @@
       }
     };
 
+    track.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        elapsedSec = global.clamp(elapsedSec + 2, 0, totalSec);
+        syncBar();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        elapsedSec = global.clamp(elapsedSec - 2, 0, totalSec);
+        syncBar();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        elapsedSec = 0;
+        syncBar();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        elapsedSec = totalSec;
+        syncBar();
+      }
+    });
+
     syncBar();
 
-    setInterval(function () {
-      if (!isPlaying || !document.body.contains(wrap)) return;
+    const timerId = setInterval(function () {
+      if (!wrap.isConnected) {
+        clearInterval(timerId);
+        return;
+      }
+      if (!isPlaying) return;
       elapsedSec = (elapsedSec + 1) % (totalSec + 1);
       syncBar();
     }, 1000);

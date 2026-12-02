@@ -13,22 +13,21 @@
   left: 50%;
   transform: translate(-50%, -50%);
   z-index: 10;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(4px);
+  background: var(--hero-card-bg);
   border: 1px solid var(--border-gray);
   padding: 1.75rem 2rem;
   max-width: 580px;
   width: 90%;
   text-align: center;
   border-radius: 8px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
-  animation: heroFadeSlide 400ms ease-out both;
+  box-shadow: var(--shadow-elevated);
+  animation: heroFadeSlide 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes heroFadeSlide {
   from {
     opacity: 0;
-    transform: translate(-50%, -42%);
+    transform: translate(-50%, -44%);
   }
   to {
     opacity: 1;
@@ -37,9 +36,15 @@
 }
 
 .hero-headline {
-  font-size: 2rem;
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
   color: var(--text-black);
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.hero-sub {
+  color: var(--text-muted);
+  margin: 0 auto 1.15rem;
+  max-width: 52ch;
 }
 
 .variety-mini-card {
@@ -58,6 +63,11 @@
   border-color: var(--accent);
 }
 
+.variety-mini-name {
+  font-size: 1rem;
+  color: var(--text-black);
+}
+
 /* HOME PART 2: JOURNEY OF A GRAIN */
 .journey-wrapper {
   height: 800vh;
@@ -69,11 +79,11 @@
   top: 56px;
   height: calc(100vh - 56px);
   background-color: var(--stage-bg);
-  transition: background-color 350ms ease;
+  transition: background-color 320ms ease;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.25rem 1.5rem;
+  padding: 1.15rem 1.5rem;
   border-top: 1px solid var(--border-gray);
   border-bottom: 1px solid var(--border-gray);
   overflow: hidden;
@@ -86,7 +96,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: 0.85rem;
   flex-wrap: wrap;
 }
 
@@ -107,7 +117,18 @@
   border: 1px solid var(--border-gray);
   padding: 1.5rem;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-soft);
+}
+
+.journey-caption {
+  font-size: 1rem;
+  margin-top: 0.5rem;
+}
+
+.journey-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 0.85rem;
 }
 
 .journey-bottom-bar {
@@ -116,7 +137,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .progress-track-wrap {
@@ -150,15 +171,16 @@
 .stage-dots {
   display: flex;
   justify-content: space-between;
-  margin-top: 0.25rem;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
 }
 
 .stage-dot-btn {
-  width: 30px;
-  height: 30px;
+  min-width: 38px;
+  min-height: 38px;
   border-radius: 50%;
   padding: 0;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -167,16 +189,23 @@
 
 .stage-dot-btn.active {
   background: var(--accent);
-  color: var(--bg-white);
+  color: #ffffff;
   border-color: var(--accent);
 }
 
 /* HOME PART 3: REDIRECT TO SHOP */
 .redirect-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 1.5rem;
   align-items: stretch;
+}
+
+.redirect-card-spread {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .sack-cta-btn {
@@ -193,13 +222,24 @@
   border-radius: 8px;
   text-decoration: none;
   color: inherit;
-  transition: transform 280ms ease, background-color 280ms ease, box-shadow 280ms ease;
+  transition: transform var(--trans), background-color var(--trans-state), box-shadow var(--trans-state);
 }
 
 .sack-cta-btn:hover {
-  transform: scale(1.03);
-  background: #d8e8dc;
-  box-shadow: 0 8px 20px rgba(58, 92, 67, 0.18);
+  transform: scale(1.02);
+  background: var(--accent-soft-hover);
+  box-shadow: var(--shadow-soft);
+}
+
+.sack-cta-visual {
+  width: 100%;
+  max-width: 240px;
+}
+
+.sack-cta-label {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent-dark);
 }
 
 /* RICE KITCHEN & TWO-COLUMN LAYOUTS */
@@ -208,6 +248,66 @@
   grid-template-columns: 1.1fr 1fr;
   gap: 1.5rem;
   align-items: start;
+}
+
+.kitchen-layout-center {
+  align-items: center;
+}
+
+.kitchen-select {
+  width: 100%;
+}
+
+.kitchen-cups-readout {
+  min-width: 74px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Flat tinted summary bands instead of nested .card boxes */
+.calc-summary-band {
+  background: var(--bg-light);
+  border-top: 1px solid var(--border-gray);
+  border-bottom: 1px solid var(--border-gray);
+  padding: 0.9rem 0.75rem;
+  margin: 1rem 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.calc-metric-label {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.calc-metric-val {
+  font-size: 1.08rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-black);
+}
+
+.miller-tip-band {
+  background: var(--accent-soft);
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+  font-size: 0.92rem;
+}
+
+.kitchen-timer-readout {
+  font-weight: 700;
+  color: var(--accent-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.kitchen-result-panel {
+  display: none;
+  margin-top: 1rem;
+  border-top: 1px solid var(--border-gray);
+  padding-top: 1rem;
 }
 
 .dish-card.dimmed {
@@ -220,14 +320,78 @@
   box-shadow: 0 0 0 2px var(--accent);
 }
 
+/* SHOP PAGE */
+.shop-video-slot {
+  margin-bottom: 0.85rem;
+}
+
+.shop-sack-preview {
+  max-width: 190px;
+  margin: 0.65rem auto;
+}
+
+.shop-sack-preview .visual-slot {
+  box-shadow: none;
+}
+
+.shop-price-row {
+  margin: 0.65rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-price-val {
+  font-size: 1.25rem;
+  color: var(--text-black);
+}
+
+.discount-note {
+  font-size: 0.8rem;
+  color: var(--accent-dark);
+  margin-left: 0.4rem;
+}
+
+/* PRODUCT & CONFIRMATION */
+.product-price-row {
+  margin: 1rem 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.product-price-val {
+  font-size: 1.5rem;
+  color: var(--text-black);
+}
+
+.product-mini-summary {
+  font-weight: 600;
+  margin-top: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conf-sack-holder {
+  max-width: 260px;
+  width: 100%;
+  margin: 0 auto;
+}
+
 @media (max-width: 780px) {
   .journey-main,
   .kitchen-layout {
     grid-template-columns: 1fr;
   }
 
+  .journey-sticky {
+    height: auto;
+    min-height: calc(100vh - 56px);
+    padding: 1rem;
+  }
+
   .tracker-steps {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .calc-summary-band {
+    grid-template-columns: 1fr;
+    text-align: left;
   }
 
   .hero-overlay-card {
@@ -238,6 +402,9 @@
     width: 100%;
     max-width: 100%;
     border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
   }
 
   @keyframes heroFadeSlide {

@@ -2,6 +2,8 @@
 (function (global) {
   let toastTimeout = null;
   let millerVoiceOn = false;
+  let activeOverlay = null;
+  let lastFocusedElement = null;
 
   function showToast(message) {
     const el = document.getElementById("site-toast");
@@ -19,6 +21,65 @@
     const btn = document.getElementById("media-notes-btn");
     if (btn) btn.classList.toggle("btn-active", active);
   }
+
+  /* FOCUS TRAP FOR MODALS & CART DRAWER */
+  function getFocusableElements(container) {
+    if (!container) return [];
+    const selector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    return Array.prototype.slice.call(container.querySelectorAll(selector)).filter(function (el) {
+      return el.offsetParent !== null;
+    });
+  }
+
+  function activateOverlayFocus(container, preferredFocusEl) {
+    lastFocusedElement = document.activeElement;
+    activeOverlay = container;
+    if (container) {
+      container.removeAttribute("inert");
+      const target = preferredFocusEl || getFocusableElements(container)[0];
+      if (target && typeof target.focus === "function") {
+        setTimeout(function () { target.focus(); }, 20);
+      }
+    }
+  }
+
+  function releaseOverlayFocus(container) {
+    if (container) {
+      container.setAttribute("inert", "");
+    }
+    if (activeOverlay === container) {
+      activeOverlay = null;
+    }
+    if (lastFocusedElement && typeof lastFocusedElement.focus === "function") {
+      const toRestore = lastFocusedElement;
+      lastFocusedElement = null;
+      toRestore.focus();
+    }
+  }
+
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "Tab" && activeOverlay) {
+      const focusables = getFocusableElements(activeOverlay);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !activeOverlay.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last || !activeOverlay.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    } else if (e.key === "Escape") {
+      if (activeOverlay && activeOverlay.id === "kitchen-clip-modal") closeKitchenClipModal();
+      else if (activeOverlay && activeOverlay.id === "miller-modal") closeMillerModal();
+      else if (activeOverlay && activeOverlay.id === "cart-drawer") toggleCartDrawer(false);
+    }
+  });
 
   /* WATER RATIO CALCULATOR */
   function computeWater(productId, cups, texture) {
@@ -49,7 +110,7 @@
     return Math.round(raw);
   }
 
-  /* SHARED ANIMATED POT SVG */
+  /* SHARED ANIMATED POT SVG (uses CSS tokens for light/dark theme parity) */
   function renderPotSVG(container, calc, cups, isBoiling) {
     if (!container) return;
     const maxPotHeight = 110;
@@ -63,24 +124,24 @@
     let svg = container.querySelector("svg.shared-pot-svg");
     if (!svg) {
       container.innerHTML =
-        '<svg class="shared-pot-svg" width="260" height="190" viewBox="0 0 260 190" aria-label="Animated rice cooking pot">' +
+        '<svg class="shared-pot-svg" width="260" height="190" viewBox="0 0 260 190" role="img" aria-label="Animated rice cooking pot showing water level">' +
           '<g class="pot-steam-group" style="display:none;">' +
-            '<path class="anim-steam-1" d="M95 36 Q90 20 98 8" stroke="#4f7a5a" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-            '<path class="anim-steam-2" d="M130 34 Q125 18 133 6" stroke="#4f7a5a" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-            '<path class="anim-steam-3" d="M165 36 Q160 20 168 8" stroke="#4f7a5a" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<path class="anim-steam-1" d="M95 36 Q90 20 98 8" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<path class="anim-steam-2" d="M130 34 Q125 18 133 6" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<path class="anim-steam-3" d="M165 36 Q160 20 168 8" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
           '</g>' +
-          '<rect x="55" y="45" width="150" height="110" rx="8" fill="#f7f7f7" stroke="#262626" stroke-width="3"/>' +
-          '<path d="M40 58 L55 58 M205 58 L220 58" stroke="#262626" stroke-width="4" stroke-linecap="round"/>' +
-          '<rect class="pot-water-rect" x="57" y="' + waterY + '" width="146" height="' + waterHeight + '" fill="#cfe0d3"/>' +
-          '<rect class="pot-rice-rect" x="57" y="' + riceY + '" width="146" height="' + riceHeight + '" fill="#e5e2d8" opacity="0.85"/>' +
+          '<rect x="55" y="45" width="150" height="110" rx="8" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="3"/>' +
+          '<path d="M40 58 L55 58 M205 58 L220 58" stroke="var(--pot-stroke)" stroke-width="4" stroke-linecap="round"/>' +
+          '<rect class="pot-water-rect" x="57" y="' + waterY + '" width="146" height="' + waterHeight + '" fill="var(--pot-water)"/>' +
+          '<rect class="pot-rice-rect" x="57" y="' + riceY + '" width="146" height="' + riceHeight + '" fill="var(--pot-rice)" opacity="0.88"/>' +
           '<g class="pot-bubbles-group" style="display:none;">' +
-            '<circle class="cook-bubble-1" cx="95" cy="140" r="4" fill="#4f7a5a"/>' +
-            '<circle class="cook-bubble-2" cx="130" cy="145" r="5" fill="#4f7a5a"/>' +
-            '<circle class="cook-bubble-3" cx="165" cy="142" r="4" fill="#4f7a5a"/>' +
+            '<circle class="cook-bubble-1" cx="95" cy="140" r="4" fill="var(--accent)"/>' +
+            '<circle class="cook-bubble-2" cx="130" cy="145" r="5" fill="var(--accent)"/>' +
+            '<circle class="cook-bubble-3" cx="165" cy="142" r="4" fill="var(--accent)"/>' +
           '</g>' +
           '<g class="pot-level-line" style="transform: translateY(' + waterY + 'px);">' +
-            '<line x1="50" y1="0" x2="212" y2="0" stroke="#4f7a5a" stroke-width="2" stroke-dasharray="4 3"/>' +
-            '<rect x="64" y="-18" width="132" height="16" rx="3" fill="#4f7a5a"/>' +
+            '<line x1="50" y1="0" x2="212" y2="0" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3"/>' +
+            '<rect x="64" y="-18" width="132" height="16" rx="3" fill="var(--accent)"/>' +
             '<text class="pot-level-text" x="130" y="-6" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff"></text>' +
           '</g>' +
         '</svg>';
@@ -109,11 +170,11 @@
   function getSceneSVG(scene) {
     if (scene === "rinse") {
       return (
-        '<svg width="240" height="135" viewBox="0 0 220 130">' +
-          '<line class="anim-fall-1" x1="85" y1="10" x2="85" y2="45" stroke="#4f7a5a" stroke-width="3" stroke-linecap="round"/>' +
-          '<line class="anim-fall-2" x1="110" y1="5" x2="110" y2="42" stroke="#4f7a5a" stroke-width="3" stroke-linecap="round"/>' +
-          '<line class="anim-fall-3" x1="135" y1="12" x2="135" y2="46" stroke="#4f7a5a" stroke-width="3" stroke-linecap="round"/>' +
-          '<path d="M55 65 L165 65 L148 112 Q110 120 72 112 Z" fill="#ffffff" stroke="#262626" stroke-width="2.5"/>' +
+        '<svg width="240" height="135" viewBox="0 0 220 130" aria-hidden="true">' +
+          '<line class="anim-fall-1" x1="85" y1="10" x2="85" y2="45" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>' +
+          '<line class="anim-fall-2" x1="110" y1="5" x2="110" y2="42" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>' +
+          '<line class="anim-fall-3" x1="135" y1="12" x2="135" y2="46" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>' +
+          '<path d="M55 65 L165 65 L148 112 Q110 120 72 112 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
           '<circle cx="92" cy="95" r="4" fill="#888888"/><circle cx="106" cy="98" r="4" fill="#888888"/>' +
           '<circle cx="120" cy="94" r="4" fill="#888888"/><circle cx="112" cy="88" r="4" fill="#888888"/>' +
         '</svg>'
@@ -121,56 +182,56 @@
     }
     if (scene === "cook") {
       return (
-        '<svg width="240" height="135" viewBox="0 0 220 130">' +
-          '<path class="anim-steam-1" d="M88 32 Q84 18 90 8" stroke="#4f7a5a" stroke-width="2.5" fill="none"/>' +
-          '<path class="anim-steam-2" d="M112 30 Q108 16 114 6" stroke="#4f7a5a" stroke-width="2.5" fill="none"/>' +
-          '<path class="anim-steam-3" d="M134 32 Q130 18 136 8" stroke="#4f7a5a" stroke-width="2.5" fill="none"/>' +
-          '<rect x="65" y="42" width="90" height="68" rx="6" fill="#ffffff" stroke="#262626" stroke-width="2.5"/>' +
-          '<rect x="67" y="68" width="86" height="40" fill="#cfe0d3"/>' +
-          '<circle class="cook-bubble-1" cx="90" cy="98" r="4" fill="#4f7a5a"/>' +
-          '<circle class="cook-bubble-2" cx="112" cy="100" r="4.5" fill="#4f7a5a"/>' +
-          '<circle class="cook-bubble-3" cx="132" cy="96" r="4" fill="#4f7a5a"/>' +
+        '<svg width="240" height="135" viewBox="0 0 220 130" aria-hidden="true">' +
+          '<path class="anim-steam-1" d="M88 32 Q84 18 90 8" stroke="var(--accent)" stroke-width="2.5" fill="none"/>' +
+          '<path class="anim-steam-2" d="M112 30 Q108 16 114 6" stroke="var(--accent)" stroke-width="2.5" fill="none"/>' +
+          '<path class="anim-steam-3" d="M134 32 Q130 18 136 8" stroke="var(--accent)" stroke-width="2.5" fill="none"/>' +
+          '<rect x="65" y="42" width="90" height="68" rx="6" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
+          '<rect x="67" y="68" width="86" height="40" fill="var(--pot-water)"/>' +
+          '<circle class="cook-bubble-1" cx="90" cy="98" r="4" fill="var(--accent)"/>' +
+          '<circle class="cook-bubble-2" cx="112" cy="100" r="4.5" fill="var(--accent)"/>' +
+          '<circle class="cook-bubble-3" cx="132" cy="96" r="4" fill="var(--accent)"/>' +
         '</svg>'
       );
     }
     if (scene === "mix") {
       return (
-        '<svg width="240" height="135" viewBox="0 0 220 130">' +
+        '<svg width="240" height="135" viewBox="0 0 220 130" aria-hidden="true">' +
           '<g class="anim-spoon">' +
             '<rect x="106" y="18" width="7" height="58" rx="3" fill="#595959" stroke="#121212" stroke-width="1.5"/>' +
             '<ellipse cx="110" cy="78" rx="14" ry="8" fill="#8c8c8c" stroke="#121212" stroke-width="1.5"/>' +
           '</g>' +
-          '<path d="M52 70 L168 70 L150 114 Q110 122 70 114 Z" fill="#ffffff" stroke="#262626" stroke-width="2.5"/>' +
+          '<path d="M52 70 L168 70 L150 114 Q110 122 70 114 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
           '<circle class="anim-polish" cx="90" cy="96" r="5" fill="#8c6d46"/>' +
-          '<circle class="anim-polish" cx="110" cy="99" r="5" fill="#4f7a5a"/>' +
+          '<circle class="anim-polish" cx="110" cy="99" r="5" fill="var(--accent)"/>' +
           '<circle class="anim-polish" cx="130" cy="95" r="5" fill="#8c6d46"/>' +
         '</svg>'
       );
     }
     if (scene === "stir") {
       return (
-        '<svg width="240" height="135" viewBox="0 0 220 130">' +
+        '<svg width="240" height="135" viewBox="0 0 220 130" aria-hidden="true">' +
           '<g class="anim-toss">' +
-            '<circle cx="90" cy="58" r="4.5" fill="#4f7a5a"/>' +
-            '<circle cx="110" cy="50" r="4.5" fill="#262626"/>' +
-            '<circle cx="128" cy="56" r="4.5" fill="#4f7a5a"/>' +
-            '<path d="M120 35 L152 18" stroke="#262626" stroke-width="3.5" stroke-linecap="round"/>' +
-            '<polygon points="108,42 126,32 130,44" fill="#8c8c8c" stroke="#262626" stroke-width="1.5"/>' +
+            '<circle cx="90" cy="58" r="4.5" fill="var(--accent)"/>' +
+            '<circle cx="110" cy="50" r="4.5" fill="var(--pot-stroke)"/>' +
+            '<circle cx="128" cy="56" r="4.5" fill="var(--accent)"/>' +
+            '<path d="M120 35 L152 18" stroke="var(--pot-stroke)" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<polygon points="108,42 126,32 130,44" fill="#8c8c8c" stroke="var(--pot-stroke)" stroke-width="1.5"/>' +
           '</g>' +
-          '<path d="M48 78 L156 78 L142 104 L62 104 Z" fill="#ffffff" stroke="#262626" stroke-width="2.5"/>' +
-          '<line x1="154" y1="82" x2="195" y2="72" stroke="#262626" stroke-width="4" stroke-linecap="round"/>' +
+          '<path d="M48 78 L156 78 L142 104 L62 104 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
+          '<line x1="154" y1="82" x2="195" y2="72" stroke="var(--pot-stroke)" stroke-width="4" stroke-linecap="round"/>' +
         '</svg>'
       );
     }
     return (
-      '<svg width="240" height="135" viewBox="0 0 220 130">' +
-        '<path class="anim-steam-1" d="M95 36 Q92 22 98 12" stroke="#4f7a5a" stroke-width="2.5" fill="none"/>' +
-        '<path class="anim-steam-2" d="M122 36 Q119 22 125 12" stroke="#4f7a5a" stroke-width="2.5" fill="none"/>' +
-        '<path d="M68 92 Q110 42 152 92 Z" fill="#ffffff" stroke="#262626" stroke-width="2.5"/>' +
-        '<circle cx="96" cy="78" r="3.5" fill="#4f7a5a"/>' +
-        '<circle cx="112" cy="70" r="3.5" fill="#4f7a5a"/>' +
-        '<circle cx="124" cy="80" r="3.5" fill="#4f7a5a"/>' +
-        '<ellipse cx="110" cy="95" rx="64" ry="9" fill="#d8d8d8" stroke="#262626" stroke-width="2"/>' +
+      '<svg width="240" height="135" viewBox="0 0 220 130" aria-hidden="true">' +
+        '<path class="anim-steam-1" d="M95 36 Q92 22 98 12" stroke="var(--accent)" stroke-width="2.5" fill="none"/>' +
+        '<path class="anim-steam-2" d="M122 36 Q119 22 125 12" stroke="var(--accent)" stroke-width="2.5" fill="none"/>' +
+        '<path d="M68 92 Q110 42 152 92 Z" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="2.5"/>' +
+        '<circle cx="96" cy="78" r="3.5" fill="var(--accent)"/>' +
+        '<circle cx="112" cy="70" r="3.5" fill="var(--accent)"/>' +
+        '<circle cx="124" cy="80" r="3.5" fill="var(--accent)"/>' +
+        '<ellipse cx="110" cy="95" rx="64" ry="9" fill="#d8d8d8" stroke="var(--pot-stroke)" stroke-width="2"/>' +
       '</svg>'
     );
   }
@@ -211,8 +272,10 @@
     let stepsListHTML = "";
     for (let i = 0; i < steps.length; i++) {
       stepsListHTML +=
-        '<li class="clip-step-item' + (i === 0 ? ' active' : '') + '" data-step-idx="' + i + '">' +
-          '<strong>' + steps[i].title + ' (' + steps[i].seconds + 's):</strong> ' + steps[i].text +
+        '<li>' +
+          '<button type="button" class="clip-step-btn' + (i === 0 ? ' active' : '') + '" data-step-idx="' + i + '"' + (i === 0 ? ' aria-current="step"' : '') + '>' +
+            '<span><strong>' + (i + 1) + '. ' + steps[i].title + ' (' + steps[i].seconds + 's):</strong> ' + steps[i].text + '</span>' +
+          '</button>' +
         '</li>';
     }
 
@@ -227,15 +290,15 @@
           '<div class="player-aspect">' +
             '<div class="video-duration-badge">' + global.formatSeconds(totalSeconds) + '</div>' +
             '<div class="player-scene-stage"></div>' +
-            '<div class="player-subtitles"></div>' +
+            '<div class="player-subtitles" aria-live="polite"></div>' +
           '</div>' +
           '<div class="player-controls">' +
             '<button type="button" class="btn-primary clip-play-btn">Play</button>' +
             '<button type="button" class="clip-restart-btn">Restart</button>' +
-            '<div class="clip-progress-bar" role="slider" aria-label="Seek recipe step">' +
-              '<div class="clip-progress-fill"></div>' +
+            '<div class="clip-progress-bar" role="slider" tabindex="0" aria-label="Seek recipe step" aria-valuemin="0" aria-valuemax="' + totalSeconds + '" aria-valuenow="0" aria-valuetext="0:00 of ' + global.formatSeconds(totalSeconds) + '">' +
+              '<div class="clip-progress-rail"><div class="clip-progress-fill"></div></div>' +
             '</div>' +
-            '<span class="clip-time-label" style="font-size:0.82rem; font-weight:600; min-width:74px;">0:00 / ' + global.formatSeconds(totalSeconds) + '</span>' +
+            '<span class="clip-time-label">0:00 / ' + global.formatSeconds(totalSeconds) + '</span>' +
             '<button type="button" class="clip-voice-btn">Auto Voice: Off</button>' +
           '</div>' +
         '</div>' +
@@ -258,7 +321,7 @@
     const progressFill = containerElement.querySelector(".clip-progress-fill");
     const timeLabel = containerElement.querySelector(".clip-time-label");
     const voiceBtn = containerElement.querySelector(".clip-voice-btn");
-    const stepItems = containerElement.querySelectorAll(".clip-step-item");
+    const stepBtns = containerElement.querySelectorAll(".clip-step-btn");
 
     function computeStepFromElapsed(elSec) {
       let idx = 0;
@@ -288,10 +351,17 @@
 
       const pct = global.clamp((state.elapsed / totalSeconds) * 100, 0, 100);
       progressFill.style.width = pct.toFixed(1) + "%";
-      timeLabel.textContent = global.formatSeconds(state.elapsed) + " / " + global.formatSeconds(totalSeconds);
+      const curStr = global.formatSeconds(state.elapsed);
+      const totStr = global.formatSeconds(totalSeconds);
+      timeLabel.textContent = curStr + " / " + totStr;
+      progressBar.setAttribute("aria-valuenow", String(Math.round(state.elapsed)));
+      progressBar.setAttribute("aria-valuetext", curStr + " of " + totStr + ", Step " + (idx + 1) + ": " + stepObj.title);
 
-      for (let i = 0; i < stepItems.length; i++) {
-        stepItems[i].classList.toggle("active", i === idx);
+      for (let i = 0; i < stepBtns.length; i++) {
+        const isCurrent = i === idx;
+        stepBtns[i].classList.toggle("active", isCurrent);
+        if (isCurrent) stepBtns[i].setAttribute("aria-current", "step");
+        else stepBtns[i].removeAttribute("aria-current");
       }
 
       if (state.playing && state.autoVoice && state.lastSpokenStep !== idx && !state.finished) {
@@ -300,9 +370,21 @@
       }
     }
 
+    function seekToStep(stepIdx) {
+      const clamped = global.clamp(stepIdx, 0, steps.length - 1);
+      state.elapsed = stepStartTimes[clamped];
+      state.finished = false;
+      state.lastSpokenStep = -1;
+      updateUI(true);
+    }
+
     function startInterval() {
       clearCookClipTimer(containerElement);
       containerElement._clipInterval = setInterval(function () {
+        if (!containerElement.isConnected) {
+          clearCookClipTimer(containerElement);
+          return;
+        }
         if (!state.playing) return;
         state.elapsed = Number((state.elapsed + 0.1).toFixed(2));
         if (state.elapsed >= totalSeconds) {
@@ -366,21 +448,29 @@
       const rect = progressBar.getBoundingClientRect();
       const clickRatio = global.clamp((e.clientX - rect.left) / rect.width, 0, 0.99);
       const targetTime = clickRatio * totalSeconds;
-      const targetStep = computeStepFromElapsed(targetTime);
-      state.elapsed = stepStartTimes[targetStep];
-      state.finished = false;
-      state.lastSpokenStep = -1;
-      updateUI(true);
+      seekToStep(computeStepFromElapsed(targetTime));
     };
 
-    for (let i = 0; i < stepItems.length; i++) {
-      stepItems[i].onclick = function () {
+    progressBar.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        seekToStep(state.currentStepIdx + 1);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        seekToStep(state.currentStepIdx - 1);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        seekToStep(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        seekToStep(steps.length - 1);
+      }
+    });
+
+    for (let i = 0; i < stepBtns.length; i++) {
+      stepBtns[i].onclick = function () {
         global.playClick();
-        const stepIdx = Number(this.getAttribute("data-step-idx"));
-        state.elapsed = stepStartTimes[stepIdx];
-        state.finished = false;
-        state.lastSpokenStep = -1;
-        updateUI(true);
+        seekToStep(Number(this.getAttribute("data-step-idx")));
       };
     }
 
@@ -389,6 +479,7 @@
 
   /* FLYING GRAIN ANIMATION TO CART */
   function animateGrainToCart(sourceButton) {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const cartBtn = document.getElementById("cart-nav-btn");
     if (!sourceButton || !cartBtn) return;
 
@@ -400,7 +491,7 @@
     flyer.style.left = (startRect.left + startRect.width / 2) + "px";
     flyer.style.top = (startRect.top + startRect.height / 2) + "px";
     flyer.innerHTML =
-      '<svg width="28" height="18" viewBox="0 0 28 18">' +
+      '<svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true">' +
         '<ellipse cx="14" cy="9" rx="11" ry="6" fill="#4f7a5a" stroke="#121212" stroke-width="1.5"/>' +
       '</svg>';
     document.body.appendChild(flyer);
@@ -432,7 +523,7 @@
 
     if (!container) return;
     if (!summary.items || summary.items.length === 0) {
-      container.innerHTML = '<p style="color:var(--text-muted); text-align:center; margin-top:2rem;">Your cart is empty. Add a rice sack from the Shop to place an order.</p>';
+      container.innerHTML = '<p class="cart-empty-msg">Your cart is empty. Add a rice sack from the Shop to place an order.</p>';
       return;
     }
 
@@ -440,16 +531,16 @@
     for (let i = 0; i < summary.items.length; i++) {
       const item = summary.items[i];
       html +=
-        '<div class="card" style="padding:0.75rem;">' +
-          '<div style="display:flex; justify-content:space-between; align-items:center;">' +
+        '<div class="cart-item-row">' +
+          '<div class="cart-item-head">' +
             '<strong>' + item.productName + ' (' + item.sizeKg + ' kg)</strong>' +
-            '<span>PHP ' + item.lineTotal + '</span>' +
+            '<span class="tabular-nums">PHP ' + item.lineTotal + '</span>' +
           '</div>' +
-          '<div class="inline-controls" style="margin-top:0.5rem; justify-content:space-between;">' +
+          '<div class="cart-item-actions">' +
             '<div class="inline-controls">' +
-              '<button type="button" onclick="changeCartItemQty(' + item.index + ', -1)" aria-label="Decrease quantity">-</button>' +
-              '<span>Qty: ' + item.qty + '</span>' +
-              '<button type="button" onclick="changeCartItemQty(' + item.index + ', 1)" aria-label="Increase quantity">+</button>' +
+              '<button type="button" class="btn-stepper" onclick="changeCartItemQty(' + item.index + ', -1)" aria-label="Decrease quantity of ' + item.productName + '">-</button>' +
+              '<span class="tabular-nums">Qty: ' + item.qty + '</span>' +
+              '<button type="button" class="btn-stepper" onclick="changeCartItemQty(' + item.index + ', 1)" aria-label="Increase quantity of ' + item.productName + '">+</button>' +
             '</div>' +
             '<button type="button" onclick="removeCartItem(' + item.index + ')">Remove</button>' +
           '</div>' +
@@ -504,8 +595,17 @@
   function toggleCartDrawer(open) {
     const drawer = document.getElementById("cart-drawer");
     const backdrop = document.getElementById("cart-backdrop");
+    const navBtn = document.getElementById("cart-nav-btn");
     if (drawer) drawer.classList.toggle("open", open);
     if (backdrop) backdrop.classList.toggle("open", open);
+    if (navBtn) navBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    document.body.classList.toggle("modal-open", open);
+
+    if (open) {
+      activateOverlayFocus(drawer, document.getElementById("cart-close-btn"));
+    } else {
+      releaseOverlayFocus(drawer);
+    }
   }
 
   function placeOrder() {
@@ -541,6 +641,7 @@
     modal.classList.add("open");
     document.body.classList.add("modal-open");
     renderCookClip(body, dishId);
+    activateOverlayFocus(modal, document.getElementById("kitchen-modal-close-btn"));
   }
 
   function closeKitchenClipModal() {
@@ -550,6 +651,7 @@
     global.cancelSpeech();
     if (modal) modal.classList.remove("open");
     document.body.classList.remove("modal-open");
+    releaseOverlayFocus(modal);
   }
 
   function openMillerModal() {
@@ -572,6 +674,7 @@
     }));
     modal.classList.add("open");
     document.body.classList.add("modal-open");
+    activateOverlayFocus(modal, document.getElementById("miller-modal-close-btn"));
   }
 
   function closeMillerModal() {
@@ -585,6 +688,7 @@
     const modal = document.getElementById("miller-modal");
     if (modal) modal.classList.remove("open");
     document.body.classList.remove("modal-open");
+    releaseOverlayFocus(modal);
   }
 
   function toggleMillerVoice() {
@@ -602,15 +706,6 @@
       global.cancelSpeech();
     }
   }
-
-  /* GLOBAL ESCAPE KEY & INITIAL CART HYDRATION */
-  window.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") {
-      closeKitchenClipModal();
-      closeMillerModal();
-      toggleCartDrawer(false);
-    }
-  });
 
   document.addEventListener("DOMContentLoaded", function () {
     if (global.RICEMILL_DATA && global.RICEMILL_DATA.cart) {

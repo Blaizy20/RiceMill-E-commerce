@@ -1,21 +1,53 @@
-/* Admin Page Controller: Persistent Inventory, Orders & Media Library via api/admin.php */
+/* Admin Page Controller: Accessible Tablist + Persistent Inventory, Orders & Media Library */
 (function (global) {
-  function switchAdminTab(tab) {
-    const inv = document.getElementById("admin-panel-inventory");
-    const ord = document.getElementById("admin-panel-orders");
-    const med = document.getElementById("admin-panel-media");
+  const TAB_MAP = [
+    { key: "inventory", tabId: "admin-tab-inv", panelId: "admin-panel-inventory" },
+    { key: "orders", tabId: "admin-tab-ord", panelId: "admin-panel-orders" },
+    { key: "media", tabId: "admin-tab-med", panelId: "admin-panel-media" }
+  ];
 
-    if (inv) inv.style.display = tab === "inventory" ? "block" : "none";
-    if (ord) ord.style.display = tab === "orders" ? "block" : "none";
-    if (med) med.style.display = tab === "media" ? "block" : "none";
+  function switchAdminTab(tabKey, moveFocus) {
+    for (let i = 0; i < TAB_MAP.length; i++) {
+      const entry = TAB_MAP[i];
+      const isSelected = entry.key === tabKey;
+      const tabEl = document.getElementById(entry.tabId);
+      const panelEl = document.getElementById(entry.panelId);
 
-    const tInv = document.getElementById("admin-tab-inv");
-    const tOrd = document.getElementById("admin-tab-ord");
-    const tMed = document.getElementById("admin-tab-med");
+      if (tabEl) {
+        tabEl.classList.toggle("btn-active", isSelected);
+        tabEl.setAttribute("aria-selected", isSelected ? "true" : "false");
+        tabEl.setAttribute("tabindex", isSelected ? "0" : "-1");
+        if (isSelected && moveFocus) {
+          tabEl.focus();
+        }
+      }
+      if (panelEl) {
+        panelEl.hidden = !isSelected;
+      }
+    }
+  }
 
-    if (tInv) tInv.classList.toggle("btn-active", tab === "inventory");
-    if (tOrd) tOrd.classList.toggle("btn-active", tab === "orders");
-    if (tMed) tMed.classList.toggle("btn-active", tab === "media");
+  function initAdminTabKeyboard() {
+    const tablist = document.getElementById("admin-tablist");
+    if (!tablist) return;
+    tablist.addEventListener("keydown", function (e) {
+      const currentIdx = TAB_MAP.findIndex(function (entry) {
+        return document.activeElement && document.activeElement.id === entry.tabId;
+      });
+      if (currentIdx === -1) return;
+
+      let nextIdx = -1;
+      if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % TAB_MAP.length;
+      else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + TAB_MAP.length) % TAB_MAP.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = TAB_MAP.length - 1;
+
+      if (nextIdx !== -1) {
+        e.preventDefault();
+        global.playClick();
+        switchAdminTab(TAB_MAP[nextIdx].key, true);
+      }
+    });
   }
 
   function escapeHtml(str) {
@@ -35,20 +67,26 @@
       for (let i = 0; i < store.inventory.length; i++) {
         const row = store.inventory[i];
         const isLow = Number(row.stock) < 20;
+        const safeName = escapeHtml(row.name);
         html +=
           '<tr class="' + (isLow ? 'row-low' : '') + '">' +
-            '<td>' + escapeHtml(row.name) + '</td>' +
+            '<td>' + safeName + '</td>' +
             '<td>' + Number(row.stock) + ' sacks</td>' +
             '<td>' + (isLow ? 'Low Stock (&lt; 20)' : 'In Stock') + '</td>' +
             '<td>' +
               '<div class="inline-controls">' +
-                '<button type="button" onclick="playClick(); adjustAdminStock(' + i + ', -5)">-5</button>' +
-                '<button type="button" onclick="playClick(); adjustAdminStock(' + i + ', 5)">+5</button>' +
+                '<button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(' + i + ', -5)" aria-label="Decrease ' + safeName + ' stock by 5">-5</button>' +
+                '<button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(' + i + ', 5)" aria-label="Increase ' + safeName + ' stock by 5">+5</button>' +
               '</div>' +
             '</td>' +
           '</tr>';
       }
       invBody.innerHTML = html;
+    }
+
+    const orderCountEl = document.getElementById("admin-order-count");
+    if (orderCountEl && Array.isArray(store.orders)) {
+      orderCountEl.textContent = String(store.orders.length);
     }
 
     const ordBody = document.getElementById("admin-orders-tbody");
@@ -64,7 +102,7 @@
         }
         html +=
           '<tr>' +
-            '<td><strong><a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" style="color:var(--accent-dark);">' + escapeHtml(ord.id) + '</a></strong></td>' +
+            '<td><a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" class="admin-order-link">' + escapeHtml(ord.id) + '</a></td>' +
             '<td>' + escapeHtml(ord.summary) + '</td>' +
             '<td>' + escapeHtml(ord.total) + '</td>' +
             '<td>' +
@@ -128,6 +166,10 @@
   function toggleMediaAssetStatus(idx) {
     postAdminAction({ action: "toggle_media_status", index: idx }, "Media library status updated.");
   }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    initAdminTabKeyboard();
+  });
 
   global.switchAdminTab = switchAdminTab;
   global.adjustAdminStock = adjustAdminStock;

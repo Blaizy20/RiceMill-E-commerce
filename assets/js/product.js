@@ -22,7 +22,8 @@
       ratio: "4x3",
       mediaKey: "sack-" + activeProductId,
       durationSec: 20,
-      initialSec: 5
+      initialSec: 5,
+      eager: true
     }));
   }
 
@@ -64,24 +65,29 @@
 
     for (let i = 0; i < stepsData.length; i++) {
       const s = stepsData[i];
-      const card = document.createElement("div");
+      const card = document.createElement("article");
       card.className = "card timeline-step";
       const vis = global.makeVisual(s.vType, s.vOpts);
-      vis.style.marginBottom = "0.65rem";
+      vis.classList.add("stack-sm");
       card.appendChild(vis);
 
       const txt = document.createElement("div");
       txt.innerHTML =
-        '<span class="tag">' + s.step + '</span>' +
-        '<h4 style="margin-top:0.4rem;">' + s.title + '</h4>' +
-        '<p style="font-size:0.85rem; color:var(--text-muted);">' + s.sub + '</p>';
+        '<div class="timeline-step-meta">' +
+          '<h3 class="timeline-step-title">' + s.title + '</h3>' +
+          '<span class="tag">' + s.step + '</span>' +
+        '</div>' +
+        '<p class="text-muted text-sm">' + s.sub + '</p>';
       card.appendChild(txt);
       wrap.appendChild(card);
     }
 
     wrap.classList.remove("timeline-animate");
-    void wrap.offsetWidth;
-    wrap.classList.add("timeline-animate");
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        wrap.classList.add("timeline-animate");
+      });
+    });
   }
 
   function setProdPageSize(sizeKg) {
@@ -154,6 +160,7 @@
     const box = document.getElementById("compare-box");
     if (!box) return;
     let dragging = false;
+    let activePointerId = null;
 
     function updateFromPointer(clientX) {
       const rect = box.getBoundingClientRect();
@@ -162,18 +169,39 @@
       setComparisonPercent(pct);
     }
 
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      if (e && activePointerId !== null && typeof box.releasePointerCapture === "function") {
+        try {
+          if (box.hasPointerCapture && box.hasPointerCapture(activePointerId)) {
+            box.releasePointerCapture(activePointerId);
+          }
+        } catch (err) {}
+      }
+      activePointerId = null;
+    }
+
     box.addEventListener("pointerdown", function (e) {
       dragging = true;
+      activePointerId = e.pointerId;
+      if (typeof box.setPointerCapture === "function") {
+        try { box.setPointerCapture(e.pointerId); } catch (err) {}
+      }
       updateFromPointer(e.clientX);
     });
 
-    window.addEventListener("pointermove", function (e) {
-      if (!dragging) return;
+    box.addEventListener("pointermove", function (e) {
+      if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
       updateFromPointer(e.clientX);
     });
 
-    window.addEventListener("pointerup", function () {
+    box.addEventListener("pointerup", endDrag);
+    box.addEventListener("pointercancel", endDrag);
+    box.addEventListener("lostpointercapture", endDrag);
+    window.addEventListener("blur", function () {
       dragging = false;
+      activePointerId = null;
     });
   }
 
@@ -183,14 +211,9 @@
     activeProductId = prod.id;
 
     renderProdHeaderVisual();
-
-    // Cook Clip Simulator
     global.renderCookClip(document.getElementById("prod-cook-clip-container"), prod.dishId);
-
-    // Mini Water Tool
     updateProdMiniPot();
 
-    // Raw vs Cooked Comparison Slider
     const rawLayer = document.getElementById("compare-raw-layer");
     const cookedLayer = document.getElementById("compare-cooked-layer");
     if (rawLayer && cookedLayer) {
@@ -210,11 +233,8 @@
     }
     setComparisonPercent(50);
     initComparisonSliderDrag();
-
-    // Batch Origin Timeline
     renderOriginTimeline();
 
-    // Meet the Miller preview
     const millerPrev = document.getElementById("prod-miller-preview-slot");
     if (millerPrev) {
       millerPrev.innerHTML = "";

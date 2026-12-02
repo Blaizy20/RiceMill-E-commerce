@@ -2,6 +2,7 @@
 (function (global) {
   let currentStageIndex = 0;
   let journeyVoiceEnabled = false;
+  let scrollTicking = false;
 
   function getStages() {
     return (global.RICEMILL_DATA && global.RICEMILL_DATA.stages) || [];
@@ -15,7 +16,8 @@
         ratio: "16x9",
         mediaKey: "hero",
         durationSec: 32,
-        initialSec: 8
+        initialSec: 8,
+        eager: true
       }));
     }
 
@@ -106,7 +108,9 @@
       }));
     }
 
-    if (sticky) sticky.style.setProperty("--stage-bg", stage.bg);
+    if (sticky && !(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+      sticky.style.setProperty("--stage-bg", stage.bg);
+    }
 
     const pct = (clampedIdx / (stages.length - 1)) * 100;
     if (fill) fill.style.width = pct + "%";
@@ -148,7 +152,7 @@
     global.playClick();
     if (!global.speechSupported) {
       const unsup = document.getElementById("journey-voice-unsupported");
-      if (unsup) unsup.style.display = "inline";
+      if (unsup) unsup.hidden = false;
       return;
     }
     journeyVoiceEnabled = !journeyVoiceEnabled;
@@ -182,7 +186,8 @@
     }
   };
 
-  window.addEventListener("scroll", function () {
+  function syncJourneyOnScroll() {
+    scrollTicking = false;
     const wrapper = document.getElementById("journey-wrapper");
     if (!wrapper) return;
     const rect = wrapper.getBoundingClientRect();
@@ -193,12 +198,19 @@
     if (stageIdx !== currentStageIndex) {
       setStage(stageIdx);
     }
+  }
+
+  window.addEventListener("scroll", function () {
+    if (!scrollTicking) {
+      scrollTicking = true;
+      requestAnimationFrame(syncJourneyOnScroll);
+    }
   }, { passive: true });
 
   document.addEventListener("DOMContentLoaded", function () {
     if (!global.speechSupported) {
       const unsup = document.getElementById("journey-voice-unsupported");
-      if (unsup) unsup.style.display = "inline";
+      if (unsup) unsup.hidden = false;
     }
     renderHomeVisuals();
     renderJourneyDots();
