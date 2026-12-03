@@ -12,6 +12,7 @@ $cartSummary = get_cart_summary();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title><?= h($pageTitle) ?></title>
   <link rel="stylesheet" href="assets/css/base.css">
   <link rel="stylesheet" href="assets/css/components.css">
@@ -23,7 +24,7 @@ $cartSummary = get_cart_summary();
 
   <header class="site-header" data-media="PHP Shared Header - sticky multi-page navigation with instant prefetch and live session cart">
     <a href="index.php" class="brand-title" aria-label="Go to Home page"><?= h(SITE_NAME) ?></a>
-    <nav class="nav-links" aria-label="Main navigation">
+    <nav class="nav-links" aria-label="Primary">
       <a href="index.php" data-nav-page="home" class="btn-link nav-btn<?= $activePage === 'home' ? ' active' : '' ?>"<?= $activePage === 'home' ? ' aria-current="page"' : '' ?>>Home</a>
       <a href="kitchen.php" data-nav-page="kitchen" class="btn-link nav-btn<?= $activePage === 'kitchen' ? ' active' : '' ?>"<?= $activePage === 'kitchen' ? ' aria-current="page"' : '' ?>>Rice Kitchen</a>
       <a href="shop.php" data-nav-page="shop" class="btn-link nav-btn<?= ($activePage === 'shop' || $activePage === 'product') ? ' active' : '' ?>"<?= ($activePage === 'shop' || $activePage === 'product') ? ' aria-current="page"' : '' ?>>Shop</a>

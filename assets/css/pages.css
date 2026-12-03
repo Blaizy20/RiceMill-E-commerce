@@ -83,7 +83,7 @@
   position: sticky;
   top: 60px;
   height: calc(100vh - 60px);
-  background-color: var(--stage-bg);
+  background-color: var(--stage-bg-light);
   transition: background-color 360ms ease;
   display: flex;
   flex-direction: column;
@@ -92,6 +92,18 @@
   border-top: 1px solid var(--border-gray);
   border-bottom: 1px solid var(--border-gray);
   overflow: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+  .journey-sticky {
+    background-color: var(--stage-bg-dark);
+  }
+}
+
+@supports (color: light-dark(white, black)) {
+  .journey-sticky {
+    background-color: light-dark(var(--stage-bg-light), var(--stage-bg-dark));
+  }
 }
 
 .journey-top-bar {

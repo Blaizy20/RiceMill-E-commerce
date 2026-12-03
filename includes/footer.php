@@ -39,23 +39,23 @@ $clientBootstrap = array_merge([
     </div>
   </aside>
 
-  <!-- MODAL: KITCHEN COOK CLIP -->
-  <div class="modal-overlay" id="kitchen-clip-modal" role="dialog" aria-modal="true" aria-labelledby="kitchen-modal-title" inert>
+  <!-- MODAL: KITCHEN COOK CLIP (Native <dialog> with light dismiss) -->
+  <dialog class="modal-dialog" id="kitchen-clip-modal" closedby="any" aria-labelledby="kitchen-modal-title">
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="kitchen-modal-title" class="section-heading-md">Cook Clip Simulator</h2>
-        <button type="button" id="kitchen-modal-close-btn" onclick="playClick(); closeKitchenClipModal()" aria-label="Close Cook Clip modal">Close (Esc)</button>
+        <button type="button" id="kitchen-modal-close-btn" autofocus onclick="playClick(); closeKitchenClipModal()" aria-label="Close Cook Clip modal">Close (Esc)</button>
       </div>
       <div id="kitchen-modal-clip-body"></div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- MODAL: MEET THE MILLER -->
-  <div class="modal-overlay" id="miller-modal" role="dialog" aria-modal="true" aria-labelledby="miller-modal-title" inert>
+  <!-- MODAL: MEET THE MILLER (Native <dialog> with light dismiss) -->
+  <dialog class="modal-dialog" id="miller-modal" closedby="any" aria-labelledby="miller-modal-title">
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="miller-modal-title" class="section-heading-md">Meet the Head Miller</h2>
-        <button type="button" id="miller-modal-close-btn" onclick="playClick(); closeMillerModal()" aria-label="Close Meet the Miller modal">Close (Esc)</button>
+        <button type="button" id="miller-modal-close-btn" autofocus onclick="playClick(); closeMillerModal()" aria-label="Close Meet the Miller modal">Close (Esc)</button>
       </div>
       <div class="miller-modal-grid">
         <div id="miller-modal-video-slot" data-media="Sample visual - will be replaced with interview footage of the head miller"></div>
@@ -68,9 +68,38 @@ $clientBootstrap = array_merge([
         <button type="button" class="btn-primary" id="miller-voice-btn" onclick="toggleMillerVoice()">Auto Voice: Off</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <!-- KUYA BEN — JHOSZ RICE MILL PERSONA CHATBOT -->
+  <!-- SHARED VECTOR SYMBOL: BUTIL (JHOSZ RICE MILL MASCOT) -->
+  <svg class="visually-hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="butil-mascot-mark" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="22.5" fill="#2e5238" stroke="#e2c375" stroke-width="2"/>
+        <circle cx="24" cy="26" r="16.5" fill="#3a6747" opacity="0.55"/>
+        <!-- Plump pearl-ivory rice grain body -->
+        <path d="M24 14.5 C31.5 14.5 35.4 21.5 35.1 29.2 C34.8 36.2 30.4 40.5 24 40.5 C17.6 40.5 13.2 36.2 12.9 29.2 C12.6 21.5 16.5 14.5 24 14.5 Z" fill="#fdf9ee" stroke="#1b3021" stroke-width="1.4"/>
+        <path d="M29.4 17.6 C33.1 21.4 33.8 28.4 32.1 34.4 C30.6 38.4 27.6 39.8 24.4 39.8 C28.8 39 32.6 35.5 33.5 29.4 C34.2 24.1 32.5 19.6 29.4 17.6 Z" fill="#ebe0bf" opacity="0.85"/>
+        <ellipse cx="18.2" cy="22.2" rx="2.1" ry="3.6" transform="rotate(18 18.2 22.2)" fill="#ffffff" opacity="0.72"/>
+        <!-- Woven golden salakot hat + fresh paddy leaf sprig -->
+        <path d="M13.6 19.8 Q24 16.4 34.4 19.8" fill="none" stroke="#d9c696" stroke-width="2" opacity="0.7"/>
+        <path d="M32.4 15.6 Q37.4 11.2 40 14.2 Q36.6 17.4 32.4 15.6 Z" fill="#74b57c" stroke="#1b3021" stroke-width="0.9"/>
+        <path d="M10.4 19.2 Q24 6.2 37.6 19.2 Q24 15.6 10.4 19.2 Z" fill="#eccb76" stroke="#8d681f" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M24 10.4 L17.6 17.4 M24 10.4 L24 16.8 M24 10.4 L30.4 17.4" stroke="#c5983a" stroke-width="0.9" opacity="0.75"/>
+        <circle cx="24" cy="9.4" r="1.7" fill="#c5983a" stroke="#8d681f" stroke-width="0.8"/>
+        <path d="M10.2 19.2 Q24 15.6 37.8 19.2" fill="none" stroke="#b9892a" stroke-width="1.8" stroke-linecap="round"/>
+        <!-- Expressive cheerful mascot face -->
+        <circle cx="19.6" cy="26.2" r="2.2" fill="#1a2c1f"/>
+        <circle cx="20.3" cy="25.4" r="0.8" fill="#ffffff"/>
+        <circle cx="28.4" cy="26.2" r="2.2" fill="#1a2c1f"/>
+        <circle cx="29.1" cy="25.4" r="0.8" fill="#ffffff"/>
+        <ellipse cx="16.2" cy="29.4" rx="2.1" ry="1.25" fill="#e8a482" opacity="0.72"/>
+        <ellipse cx="31.8" cy="29.4" rx="2.1" ry="1.25" fill="#e8a482" opacity="0.72"/>
+        <path d="M21 29.8 Q24 33 27 29.8" fill="none" stroke="#1a2c1f" stroke-width="1.65" stroke-linecap="round"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- BUTIL — JHOSZ RICE MILL MASCOT CHATBOT -->
   <div id="mill-chat-shell" class="chat-shell" data-open="false">
     <button
       type="button"
@@ -80,18 +109,11 @@ $clientBootstrap = array_merge([
       aria-controls="mill-chat-panel"
       onclick="toggleChatWidget(true)">
       <span class="chat-emblem chat-emblem-sm" aria-hidden="true">
-        <svg viewBox="0 0 36 36" width="26" height="26">
-          <circle cx="18" cy="18" r="17" fill="#2e5238" stroke="#e2c375" stroke-width="1.5"/>
-          <path d="M8 17.5 Q18 8.5 28 17.5 Z" fill="#e2c375"/>
-          <path d="M6.5 18.2 Q18 15 29.5 18.2" fill="none" stroke="#c9a24b" stroke-width="1.6" stroke-linecap="round"/>
-          <path d="M18 19.5 V29" stroke="#f4ecd8" stroke-width="1.4" stroke-linecap="round"/>
-          <ellipse cx="14.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(-32 14.5 22.5)" fill="#e2c375"/>
-          <ellipse cx="21.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(32 21.5 22.5)" fill="#e2c375"/>
-          <ellipse cx="14.2" cy="26.2" rx="2.4" ry="1.15" transform="rotate(-28 14.2 26.2)" fill="#e2c375"/>
-          <ellipse cx="21.8" cy="26.2" rx="2.4" ry="1.15" transform="rotate(28 21.8 26.2)" fill="#e2c375"/>
+        <svg viewBox="0 0 48 48" width="28" height="28">
+          <use href="#butil-mascot-mark"/>
         </svg>
       </span>
-      <span class="chat-launcher-text">Ask Kuya Ben</span>
+      <span class="chat-launcher-text">Ask Butil</span>
     </button>
 
     <section
@@ -104,50 +126,48 @@ $clientBootstrap = array_merge([
       <header class="chat-header">
         <div class="chat-persona-id">
           <span class="chat-emblem" aria-hidden="true">
-            <svg viewBox="0 0 36 36" width="36" height="36">
-              <circle cx="18" cy="18" r="17" fill="#2e5238" stroke="#e2c375" stroke-width="1.5"/>
-              <path d="M8 17.5 Q18 8.5 28 17.5 Z" fill="#e2c375"/>
-              <path d="M6.5 18.2 Q18 15 29.5 18.2" fill="none" stroke="#c9a24b" stroke-width="1.6" stroke-linecap="round"/>
-              <path d="M18 19.5 V29" stroke="#f4ecd8" stroke-width="1.4" stroke-linecap="round"/>
-              <ellipse cx="14.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(-32 14.5 22.5)" fill="#e2c375"/>
-              <ellipse cx="21.5" cy="22.5" rx="2.4" ry="1.15" transform="rotate(32 21.5 22.5)" fill="#e2c375"/>
-              <ellipse cx="14.2" cy="26.2" rx="2.4" ry="1.15" transform="rotate(-28 14.2 26.2)" fill="#e2c375"/>
-              <ellipse cx="21.8" cy="26.2" rx="2.4" ry="1.15" transform="rotate(28 21.8 26.2)" fill="#e2c375"/>
+            <svg viewBox="0 0 48 48" width="38" height="38">
+              <use href="#butil-mascot-mark"/>
             </svg>
           </span>
           <div>
-            <h2 id="mill-chat-title" class="chat-header-title">Kuya Ben</h2>
-            <p class="chat-header-sub">Head Miller &middot; <?= h(SITE_NAME) ?></p>
+            <h2 id="mill-chat-title" class="chat-header-title">Butil</h2>
+            <p class="chat-header-sub">Mill Mascot &middot; <?= h(SITE_NAME) ?></p>
           </div>
         </div>
         <div class="chat-header-actions">
           <button type="button" class="chat-icon-btn" onclick="resetChatConversation()" aria-label="Clear conversation">Clear</button>
-          <button type="button" class="chat-icon-btn" onclick="toggleChatWidget(false)" aria-label="Close Kuya Ben chat">Close</button>
+          <button type="button" class="chat-icon-btn" onclick="toggleChatWidget(false)" aria-label="Close Butil chat">Close</button>
         </div>
       </header>
 
       <div id="mill-chat-messages" class="chat-messages" aria-live="polite">
         <div class="chat-msg-row chat-msg-bot">
+          <span class="chat-bot-avatar" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="24" height="24">
+              <use href="#butil-mascot-mark"/>
+            </svg>
+          </span>
           <div class="chat-bubble chat-bubble-bot">
-            <p>Magandang araw! I'm Kuya Ben, Head Miller at <?= h(SITE_NAME) ?> in Balagtas, Bulacan. Tell me what you're cooking or how many kilos you need, and I'll help you pick the right Trishia or Alliah sack.</p>
+            <p>Magandang araw! I'm Butil, the rice-grain mascot of <?= h(SITE_NAME) ?> in Balagtas, Bulacan. Tell me what you're cooking or whether you need 25 kg or 50 kg sacks, and I'll match you with the right Trishia or Alliah variety.</p>
           </div>
         </div>
       </div>
 
       <div id="mill-chat-chips" class="chat-quick-chips" aria-label="Suggested questions">
         <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What dishes can I cook with Sinandomeng besides sinangag?')">Sinandomeng dishes</button>
-        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What are your 25 kg bulk prices?')">25 kg bulk prices</button>
+        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What are your 25 kg and 50 kg sack prices?')">25 kg &amp; 50 kg prices</button>
         <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Water ratio for 3 cups of Jasmine Denorado')">Ratio for 3 cups</button>
       </div>
 
       <form id="mill-chat-form" class="chat-input-form" onsubmit="handleChatSubmit(event)">
-        <label for="mill-chat-input" class="skip-link">Ask Kuya Ben a question about Jhosz Rice Mill</label>
+        <label for="mill-chat-input" class="visually-hidden">Ask Butil a question about Jhosz Rice Mill</label>
         <textarea
           id="mill-chat-input"
           class="chat-input"
           rows="1"
           maxlength="500"
-          placeholder="Ask Kuya Ben about rice, recipes, or sack prices..."
+          placeholder="Ask Butil about rice, recipes, or 25/50 kg sacks..."
           required></textarea>
         <button type="submit" id="mill-chat-send" class="btn-primary chat-send-btn">Send</button>
       </form>

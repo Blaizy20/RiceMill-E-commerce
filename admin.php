@@ -53,10 +53,10 @@ require_once __DIR__ . '/includes/header.php';
       <table class="admin-table">
         <thead>
           <tr>
-            <th>Variety Name</th>
-            <th>Stock (Sacks)</th>
-            <th>Status</th>
-            <th>Quick Adjust</th>
+            <th scope="col">Variety Name</th>
+            <th scope="col">Stock (Sacks)</th>
+            <th scope="col">Status</th>
+            <th scope="col">Quick Adjust</th>
           </tr>
         </thead>
         <tbody id="admin-inv-tbody">
@@ -86,10 +86,10 @@ require_once __DIR__ . '/includes/header.php';
       <table class="admin-table">
         <thead>
           <tr>
-            <th>Order ID</th>
-            <th>Items Summary</th>
-            <th>Total</th>
-            <th>Fulfillment Status</th>
+            <th scope="col">Order ID</th>
+            <th scope="col">Items Summary</th>
+            <th scope="col">Total</th>
+            <th scope="col">Fulfillment Status</th>
           </tr>
         </thead>
         <tbody id="admin-orders-tbody">
@@ -139,10 +139,10 @@ require_once __DIR__ . '/includes/header.php';
       <table class="admin-table">
         <thead>
           <tr>
-            <th>Media Asset</th>
-            <th>Type</th>
-            <th>Location on Site</th>
-            <th>Status (Click to Toggle)</th>
+            <th scope="col">Media Asset</th>
+            <th scope="col">Type</th>
+            <th scope="col">Location on Site</th>
+            <th scope="col">Status (Click to Toggle)</th>
           </tr>
         </thead>
         <tbody id="admin-media-tbody">

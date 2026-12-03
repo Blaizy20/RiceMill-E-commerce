@@ -7,13 +7,13 @@ $pageScript = 'shop.js';
 
 require_once __DIR__ . '/includes/header.php';
 
-$sizes = [1, 5, 10, 25];
-$defaultSize = 5;
+$sizes = ALLOWED_SACK_SIZES;
+$defaultSize = DEFAULT_SACK_SIZE;
 ?>
 
 <section class="container">
   <h1 class="section-title"><?= h(SITE_NAME) ?> Shop</h1>
-  <p class="section-sub">Select a sack weight to preview scale and bulk pricing, inspect the grain multimedia page, or pour into your cart.</p>
+  <p class="section-sub">Choose strictly between 25 kg and 50 kg sacks to preview scale and bulk cavan pricing, inspect the grain multimedia page, or pour into your cart.</p>
 
   <div id="shop-products-grid" class="grid-3" data-media="Product Grid - macro grain video previews, scaled sack visuals, and pour sound">
     <?php foreach ($PRODUCTS as $prod):
@@ -31,7 +31,9 @@ $defaultSize = 5;
           <?php foreach ($sizes as $kg): ?>
             <button
               type="button"
+              data-size-kg="<?= (int) $kg ?>"
               class="<?= $kg === $defaultSize ? 'btn-active' : '' ?>"
+              aria-pressed="<?= $kg === $defaultSize ? 'true' : 'false' ?>"
               onclick="playClick(); selectShopSize('<?= h($prod['id']) ?>', <?= (int) $kg ?>)">
               <?= (int) $kg ?> kg
             </button>

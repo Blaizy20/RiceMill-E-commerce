@@ -75,9 +75,7 @@
         }
       }
     } else if (e.key === "Escape") {
-      if (activeOverlay && activeOverlay.id === "kitchen-clip-modal") closeKitchenClipModal();
-      else if (activeOverlay && activeOverlay.id === "miller-modal") closeMillerModal();
-      else if (activeOverlay && activeOverlay.id === "cart-drawer") toggleCartDrawer(false);
+      if (activeOverlay && activeOverlay.id === "cart-drawer") toggleCartDrawer(false);
     }
   });
 
@@ -104,9 +102,9 @@
   }
 
   function computeSackPrice(basePricePerKg, sizeKg) {
-    const raw = basePricePerKg * sizeKg;
-    if (sizeKg === 10) return Math.round(raw * 0.95);
-    if (sizeKg === 25) return Math.round(raw * 0.90);
+    const normalized = Number(sizeKg) === 50 ? 50 : 25;
+    const raw = basePricePerKg * normalized;
+    if (normalized === 50) return Math.round(raw * 0.90);
     return Math.round(raw);
   }
 
@@ -645,25 +643,82 @@
       });
   }
 
-  /* SHARED MODALS */
+  /* SHARED NATIVE <dialog> MODALS WITH TOP-LAYER EXIT & LIGHT-DISMISS FALLBACKS */
+  let supportsDisplayTransition;
+  function canTransitionDisplay() {
+    if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+    if (!(window.CSS && typeof window.CSS.supports === "function" && window.CSS.supports("transition-behavior", "allow-discrete")) || !document.body) {
+      return false;
+    }
+    const probe = document.createElement("div");
+    probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = "none";
+    supportsDisplayTransition = getComputedStyle(probe).display === "block";
+    probe.remove();
+    return supportsDisplayTransition;
+  }
+
+  function supportsTopLayerExit() {
+    return Boolean(window.CSS && typeof window.CSS.supports === "function" && window.CSS.supports("overlay", "auto") && canTransitionDisplay());
+  }
+
+  function closeTopLayerDialog(dialogEl) {
+    if (!dialogEl || !dialogEl.open) return;
+    if (supportsTopLayerExit()) {
+      dialogEl.close();
+      return;
+    }
+    if (dialogEl.hasAttribute("data-closing")) return;
+    dialogEl.setAttribute("data-closing", "");
+    const animations = typeof dialogEl.getAnimations === "function" ? dialogEl.getAnimations({ subtree: true }) : [];
+    const finish = function () {
+      if (!dialogEl.hasAttribute("data-closing")) return;
+      dialogEl.removeAttribute("data-closing");
+      if (dialogEl.open) dialogEl.close();
+    };
+    if (animations.length > 0) {
+      Promise.race([
+        Promise.allSettled(animations.map(function (a) { return a.finished; })),
+        new Promise(function (resolve) { setTimeout(resolve, 450); })
+      ]).then(finish);
+    } else {
+      finish();
+    }
+  }
+
+  function cleanupKitchenClipModal() {
+    const body = document.getElementById("kitchen-modal-clip-body");
+    if (body) clearCookClipTimer(body);
+    global.cancelSpeech();
+  }
+
+  function cleanupMillerModal() {
+    millerVoiceOn = false;
+    const btn = document.getElementById("miller-voice-btn");
+    if (btn) {
+      btn.textContent = "Auto Voice: Off";
+      btn.classList.remove("btn-active");
+    }
+    global.cancelSpeech();
+  }
+
   function openKitchenClipModal(dishId) {
     const modal = document.getElementById("kitchen-clip-modal");
     const body = document.getElementById("kitchen-modal-clip-body");
     if (!modal || !body) return;
-    modal.classList.add("open");
-    document.body.classList.add("modal-open");
+    modal.removeAttribute("data-closing");
     renderCookClip(body, dishId);
-    activateOverlayFocus(modal, document.getElementById("kitchen-modal-close-btn"));
+    if (!modal.open && typeof modal.showModal === "function") {
+      modal.showModal();
+    }
   }
 
   function closeKitchenClipModal() {
     const modal = document.getElementById("kitchen-clip-modal");
-    const body = document.getElementById("kitchen-modal-clip-body");
-    if (body) clearCookClipTimer(body);
-    global.cancelSpeech();
-    if (modal) modal.classList.remove("open");
-    document.body.classList.remove("modal-open");
-    releaseOverlayFocus(modal);
+    cleanupKitchenClipModal();
+    closeTopLayerDialog(modal);
   }
 
   function openMillerModal() {
@@ -672,35 +727,73 @@
     const millSlot = document.getElementById("miller-modal-mill-slot");
     if (!modal || !vidSlot || !millSlot) return;
 
-    vidSlot.innerHTML = "";
-    millSlot.innerHTML = "";
-    vidSlot.appendChild(global.makeVideoFrame("miller", {
+    modal.removeAttribute("data-closing");
+    vidSlot.replaceChildren(global.makeVideoFrame("miller", {
       ratio: "16x9",
       mediaKey: "miller",
       durationSec: 45,
       initialSec: 12
     }));
-    millSlot.appendChild(global.makeVisual("mill", {
+    millSlot.replaceChildren(global.makeVisual("mill", {
       ratio: "4x3",
       mediaKey: "mill"
     }));
-    modal.classList.add("open");
-    document.body.classList.add("modal-open");
-    activateOverlayFocus(modal, document.getElementById("miller-modal-close-btn"));
+    if (!modal.open && typeof modal.showModal === "function") {
+      modal.showModal();
+    }
   }
 
   function closeMillerModal() {
-    millerVoiceOn = false;
-    const btn = document.getElementById("miller-voice-btn");
-    if (btn) {
-      btn.textContent = "Auto Voice: Off";
-      btn.classList.remove("btn-active");
-    }
-    global.cancelSpeech();
     const modal = document.getElementById("miller-modal");
-    if (modal) modal.classList.remove("open");
-    document.body.classList.remove("modal-open");
-    releaseOverlayFocus(modal);
+    cleanupMillerModal();
+    closeTopLayerDialog(modal);
+  }
+
+  function initNativeDialogs() {
+    const kitchenModal = document.getElementById("kitchen-clip-modal");
+    const millerModal = document.getElementById("miller-modal");
+    const dialogs = [kitchenModal, millerModal].filter(Boolean);
+
+    if (kitchenModal && !kitchenModal.dataset.wired) {
+      kitchenModal.dataset.wired = "1";
+      kitchenModal.addEventListener("close", cleanupKitchenClipModal);
+    }
+    if (millerModal && !millerModal.dataset.wired) {
+      millerModal.dataset.wired = "1";
+      millerModal.addEventListener("close", cleanupMillerModal);
+    }
+
+    dialogs.forEach(function (dialog) {
+      if (dialog.dataset.cancelWired) return;
+      dialog.dataset.cancelWired = "1";
+      dialog.addEventListener("cancel", function (event) {
+        if (!supportsTopLayerExit()) {
+          event.preventDefault();
+          closeTopLayerDialog(dialog);
+        }
+      });
+    });
+
+    // Safari fallback for closedby="any" light dismiss
+    if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+      const isOutside = function (e, dialog) {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      dialogs.forEach(function (dialog) {
+        if (dialog.getAttribute("closedby") !== "any" || dialog.dataset.lightDismissWired) return;
+        dialog.dataset.lightDismissWired = "1";
+        let pressedOutside = false;
+        dialog.addEventListener("pointerdown", function (e) {
+          pressedOutside = isOutside(e, dialog);
+        });
+        dialog.addEventListener("pointerup", function (e) {
+          if (pressedOutside && isOutside(e, dialog)) {
+            closeTopLayerDialog(dialog);
+          }
+        });
+      });
+    }
   }
 
   function toggleMillerVoice() {
@@ -720,6 +813,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", function () {
+    initNativeDialogs();
     if (global.RICEMILL_DATA && global.RICEMILL_DATA.cart) {
       renderCartDrawer(global.RICEMILL_DATA.cart);
     }

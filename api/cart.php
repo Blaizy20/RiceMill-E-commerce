@@ -29,14 +29,16 @@ if (!is_array($payload)) {
 
 $action = (string) ($payload['action'] ?? '');
 $cart = get_cart();
-$allowedSizes = [1, 5, 10, 25];
+$allowedSizes = ALLOWED_SACK_SIZES;
 
 if ($action === 'add') {
     $productId = (string) ($payload['productId'] ?? 'super_sinandomeng');
     $prod = get_product_by_id($productId);
-    $sizeKg = (int) ($payload['sizeKg'] ?? 5);
+    $sizeKg = array_key_exists('sizeKg', $payload) ? (int) $payload['sizeKg'] : DEFAULT_SACK_SIZE;
     if (!in_array($sizeKg, $allowedSizes, true)) {
-        $sizeKg = 5;
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Only 25 kg and 50 kg sacks are available.']);
+        exit;
     }
     $qty = max(1, min(99, (int) ($payload['qty'] ?? 1)));
 

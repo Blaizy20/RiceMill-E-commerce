@@ -1,13 +1,17 @@
 /* Shop Page Controller: Dynamic Sack Scaling, Lazy Grain Preview Hydration & Cart Actions */
 (function (global) {
   const selectedShopSizes = {
-    super_sinandomeng: 5,
-    arroz_pandan: 5,
-    buko_pandan: 5,
-    alliah_jade: 5,
-    trishia_premium: 5,
-    jasmine_denorado: 5
+    super_sinandomeng: 25,
+    arroz_pandan: 25,
+    buko_pandan: 25,
+    alliah_jade: 25,
+    trishia_premium: 25,
+    jasmine_denorado: 25
   };
+
+  function normalizeSackSize(sizeKg) {
+    return Number(sizeKg) === 50 ? 50 : 25;
+  }
 
   function getProducts() {
     return (global.RICEMILL_DATA && global.RICEMILL_DATA.products) || [];
@@ -17,8 +21,7 @@
     const videoSlot = document.getElementById("shop-video-" + p.id);
     if (videoSlot && !videoSlot.dataset.hydrated) {
       videoSlot.dataset.hydrated = "1";
-      videoSlot.innerHTML = "";
-      videoSlot.appendChild(global.makeVideoFrame("grains", {
+      videoSlot.replaceChildren(global.makeVideoFrame("grains", {
         variety: p.id,
         ratio: "16x9",
         mediaKey: "grains-" + p.id,
@@ -31,10 +34,10 @@
     const sackHolder = document.getElementById("shop-sack-holder-" + p.id);
     if (sackHolder && !sackHolder.dataset.hydrated) {
       sackHolder.dataset.hydrated = "1";
-      sackHolder.innerHTML = "";
-      sackHolder.appendChild(global.makeVisual("sack", {
+      sackHolder.replaceChildren(global.makeVisual("sack", {
         variety: p.id,
-        sizeKg: selectedShopSizes[p.id] || 5,
+        sizeKg: normalizeSackSize(selectedShopSizes[p.id]),
+        showWeightBadge: true,
         ratio: "4x3",
         mediaKey: "sack-" + p.id,
         mediaNote: "Sample visual - scaled sack graphic for " + p.name
@@ -75,6 +78,7 @@
   }
 
   function selectShopSize(productId, sizeKg) {
+    if (sizeKg !== 25 && sizeKg !== 50) return;
     selectedShopSizes[productId] = sizeKg;
     const products = getProducts();
     const p = products.find(function (item) { return item.id === productId; });
@@ -88,25 +92,27 @@
 
     if (sackHolder) {
       sackHolder.dataset.hydrated = "1";
-      sackHolder.innerHTML = "";
-      sackHolder.appendChild(global.makeVisual("sack", {
+      sackHolder.replaceChildren(global.makeVisual("sack", {
         variety: p.id,
         sizeKg: sizeKg,
+        showWeightBadge: true,
         ratio: "4x3",
         mediaKey: "sack-" + p.id
       }));
     }
     if (priceEl) priceEl.textContent = "PHP " + price;
     if (discEl) {
-      discEl.textContent = sizeKg === 10 ? "(5% bulk discount)" : (sizeKg === 25 ? "(10% bulk discount)" : "");
+      discEl.textContent = sizeKg === 50 ? "(10% bulk discount)" : "";
     }
     for (let i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("btn-active", btns[i].textContent.trim() === (sizeKg + " kg"));
+      const isSelected = Number(btns[i].getAttribute("data-size-kg")) === sizeKg;
+      btns[i].classList.toggle("btn-active", isSelected);
+      btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
     }
   }
 
   function addToCartFromShop(btnEl, productId) {
-    const sizeKg = selectedShopSizes[productId] || 5;
+    const sizeKg = normalizeSackSize(selectedShopSizes[productId]);
     global.addToCart(productId, sizeKg, 1, btnEl);
   }
 

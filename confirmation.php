@@ -11,11 +11,11 @@ if ($order === null) {
     $store = load_store();
     $order = $store['orders'][0] ?? [
         'id' => 'ORD-00000',
-        'summary' => '1x Trishia Super Sinandomeng (5kg)',
-        'total' => 'PHP 290',
+        'summary' => '1x Trishia Super Sinandomeng (25kg)',
+        'total' => 'PHP 1450',
         'status' => 'Order placed',
         'firstProductId' => 'super_sinandomeng',
-        'firstSizeKg' => 5,
+        'firstSizeKg' => DEFAULT_SACK_SIZE,
     ];
 }
 
@@ -35,7 +35,9 @@ $extraClientData = [
     'confirmation' => [
         'orderId' => $order['id'],
         'firstProductId' => $firstProduct['id'],
-        'firstSizeKg' => (int) ($order['firstSizeKg'] ?? 5),
+        'firstSizeKg' => in_array((int) ($order['firstSizeKg'] ?? DEFAULT_SACK_SIZE), ALLOWED_SACK_SIZES, true)
+            ? (int) $order['firstSizeKg']
+            : DEFAULT_SACK_SIZE,
         'dishId' => $firstProduct['dishId'],
         'initialStep' => $initialStep,
     ],

@@ -1,7 +1,13 @@
-/* Kuya Ben — Jhosz Rice Mill Morphing Persona Chatbot Controller */
+/* Butil — Jhosz Rice Mill Grain Mascot Chatbot Controller */
 (function (global) {
   let isOpen = false;
   let isSending = false;
+
+  const SUPPORTS_FIELD_SIZING =
+    typeof window !== "undefined" &&
+    window.CSS &&
+    typeof window.CSS.supports === "function" &&
+    window.CSS.supports("field-sizing", "content");
 
   function getEls() {
     return {
@@ -17,7 +23,7 @@
   }
 
   function autoResizeInput(textarea) {
-    if (!textarea) return;
+    if (!textarea || SUPPORTS_FIELD_SIZING) return;
     textarea.style.height = "auto";
     const nextHeight = Math.min(textarea.scrollHeight, 124);
     textarea.style.height = Math.max(42, nextHeight) + "px";
@@ -30,12 +36,32 @@
     }
   }
 
+  function createBotAvatarNode() {
+    const avatar = document.createElement("span");
+    avatar.className = "chat-bot-avatar";
+    avatar.setAttribute("aria-hidden", "true");
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 48 48");
+    svg.setAttribute("width", "24");
+    svg.setAttribute("height", "24");
+    const use = document.createElementNS(svgNS, "use");
+    use.setAttribute("href", "#butil-mascot-mark");
+    svg.appendChild(use);
+    avatar.appendChild(svg);
+    return avatar;
+  }
+
   function appendMessage(role, text, actions) {
     const els = getEls();
     if (!els.messages) return null;
 
     const row = document.createElement("div");
     row.className = "chat-msg-row " + (role === "user" ? "chat-msg-user" : "chat-msg-bot");
+
+    if (role !== "user") {
+      row.appendChild(createBotAvatarNode());
+    }
 
     const bubble = document.createElement("div");
     bubble.className = "chat-bubble " + (role === "user" ? "chat-bubble-user" : "chat-bubble-bot");
@@ -114,7 +140,7 @@
     isSending = true;
     if (els.sendBtn) els.sendBtn.disabled = true;
 
-    const typingRow = appendMessage("bot", "Kuya Ben is checking the mill ledger...");
+    const typingRow = appendMessage("bot", "Butil is sifting through the mill ledger...");
     if (typingRow) typingRow.classList.add("chat-msg-typing");
 
     fetch("api/chat.php", {
@@ -129,8 +155,8 @@
           const sub = document.querySelector(".chat-header-sub");
           if (sub) {
             sub.textContent = data.mode === "gemini"
-              ? "Head Miller · Online now"
-              : "Head Miller · Jhosz Rice Mill";
+              ? "Mill Mascot · Online now"
+              : "Mill Mascot · Jhosz Rice Mill";
           }
           appendMessage("bot", data.reply, data.actions || []);
         } else {
@@ -169,10 +195,10 @@
     }).catch(function () {});
 
     if (els.messages) {
-      els.messages.innerHTML = "";
+      els.messages.replaceChildren();
       appendMessage(
         "bot",
-        "Magandang araw! I'm Kuya Ben, Head Miller at Jhosz Rice Mill in Balagtas, Bulacan. Tell me what you're cooking or how many kilos you need, and I'll help you pick the right Trishia or Alliah sack."
+        "Magandang araw! I'm Butil, the rice-grain mascot of Jhosz Rice Mill in Balagtas, Bulacan. Tell me what you're cooking or whether you need 25 kg or 50 kg sacks, and I'll match you with the right Trishia or Alliah variety."
       );
     }
     if (els.chips) els.chips.hidden = false;
@@ -183,14 +209,23 @@
     if (!els.input || els.input.dataset.wired) return;
     els.input.dataset.wired = "1";
 
-    els.input.addEventListener("input", function () {
-      autoResizeInput(els.input);
-    });
+    if (!SUPPORTS_FIELD_SIZING) {
+      els.input.addEventListener("input", function () {
+        autoResizeInput(els.input);
+      });
+    }
 
     els.input.addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        handleChatSubmit(e);
+        if (e.isComposing || e.keyCode === 229) {
+          return;
+        }
+        if (els.form && typeof els.form.requestSubmit === "function") {
+          els.form.requestSubmit();
+        } else {
+          handleChatSubmit(e);
+        }
       }
     });
   }

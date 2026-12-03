@@ -14,8 +14,8 @@ $extraClientData = [
     'activeProduct' => $product,
 ];
 
-$sizes = [1, 5, 10, 25];
-$defaultSize = 5;
+$sizes = ALLOWED_SACK_SIZES;
+$defaultSize = DEFAULT_SACK_SIZE;
 $defaultPrice = compute_sack_price((int) $product['basePricePerKg'], $defaultSize);
 
 require_once __DIR__ . '/includes/header.php';
@@ -36,12 +36,14 @@ require_once __DIR__ . '/includes/header.php';
         <p id="prod-desc" class="text-muted stack-md"><?= h($product['description']) ?></p>
 
         <div class="control-group">
-          <span class="control-label">Select Sack Weight</span>
+          <span class="control-label">Select Sack Weight (25 kg or 50 kg only)</span>
           <div class="inline-controls" id="prod-size-btns" role="group" aria-label="Select sack weight">
             <?php foreach ($sizes as $kg): ?>
               <button
                 type="button"
+                data-size-kg="<?= (int) $kg ?>"
                 class="<?= $kg === $defaultSize ? 'btn-active' : '' ?>"
+                aria-pressed="<?= $kg === $defaultSize ? 'true' : 'false' ?>"
                 onclick="playClick(); setProdPageSize(<?= (int) $kg ?>)">
                 <?= (int) $kg ?> kg
               </button>
@@ -83,9 +85,9 @@ require_once __DIR__ . '/includes/header.php';
         <div class="control-group">
           <span class="control-label">Texture Preference</span>
           <div class="inline-controls" id="prod-mini-texture-btns" role="group" aria-label="Texture preference">
-            <button type="button" class="btn-active" onclick="playClick(); setProdMiniTexture('Fluffy')">Fluffy</button>
-            <button type="button" onclick="playClick(); setProdMiniTexture('Soft')">Soft</button>
-            <button type="button" onclick="playClick(); setProdMiniTexture('Sticky')">Sticky</button>
+            <button type="button" class="btn-active" aria-pressed="true" onclick="playClick(); setProdMiniTexture('Fluffy')">Fluffy</button>
+            <button type="button" aria-pressed="false" onclick="playClick(); setProdMiniTexture('Soft')">Soft</button>
+            <button type="button" aria-pressed="false" onclick="playClick(); setProdMiniTexture('Sticky')">Sticky</button>
           </div>
         </div>
         <p id="prod-mini-summary" class="product-mini-summary" aria-live="polite"></p>

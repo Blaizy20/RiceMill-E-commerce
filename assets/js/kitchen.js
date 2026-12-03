@@ -90,8 +90,7 @@
         };
         if (resultDesc) resultDesc.textContent = texNotes[kitchenTexture] || texNotes.Fluffy;
         if (resultVisualSlot) {
-          resultVisualSlot.innerHTML = "";
-          resultVisualSlot.appendChild(global.makeVisual("cooked", {
+          resultVisualSlot.replaceChildren(global.makeVisual("cooked", {
             texture: kitchenTexture,
             ratio: "16x9",
             mediaKey: "cooked-" + kitchenTexture
@@ -138,8 +137,7 @@
       const el = slots[i];
       const dishId = el.getAttribute("data-kitchen-dish-id");
       const dishName = el.getAttribute("data-kitchen-dish-name") || dishId;
-      el.innerHTML = "";
-      el.appendChild(global.makeVisual("dish", {
+      el.replaceChildren(global.makeVisual("dish", {
         dishId: dishId,
         ratio: "16x9",
         mediaKey: "dish-" + dishId,

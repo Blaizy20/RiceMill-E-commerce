@@ -140,7 +140,7 @@
     }
   }
 
-  function createVideoStageShell(posterSrc, altText, withAudioPill) {
+  function createVideoStageShell(posterSrc, altText, withAudioPill, isLcp) {
     const slot = document.createElement("div");
     slot.className = "visual-slot visual-ratio-16x9 scrub-stage-slot";
 
@@ -149,6 +149,9 @@
     poster.src = posterSrc;
     poster.alt = altText;
     poster.loading = "eager";
+    if (isLcp) {
+      poster.fetchPriority = "high";
+    }
     poster.decoding = "async";
     slot.appendChild(poster);
 
@@ -180,11 +183,10 @@
   function renderHomeVisuals() {
     const heroSlot = document.getElementById("home-hero-visual-slot");
     if (heroSlot) {
-      heroSlot.innerHTML = "";
-      const built = createVideoStageShell("media/hero-poster.webp", "Golden-hour sunrise over rice paddies", false);
+      const built = createVideoStageShell("media/hero-poster.webp", "Golden-hour sunrise over rice paddies", false, true);
       heroVideo = built.video;
       heroVideo.loop = true;
-      heroSlot.appendChild(built.slot);
+      heroSlot.replaceChildren(built.slot);
 
       heroVideo.addEventListener("loadeddata", function () {
         if (heroVideo) heroVideo.classList.add("is-ready");
@@ -217,10 +219,9 @@
       const slot = sackSlots[i];
       const varietyId = slot.getAttribute("data-home-sack-variety");
       const varietyName = slot.getAttribute("data-home-sack-name") || varietyId;
-      slot.innerHTML = "";
-      slot.appendChild(global.makeVisual("sack", {
+      slot.replaceChildren(global.makeVisual("sack", {
         variety: varietyId,
-        sizeKg: 5,
+        sizeKg: 25,
         ratio: "4x3",
         mediaKey: "sack-" + varietyId,
         label: varietyName + " sack"
@@ -229,8 +230,7 @@
 
     const bowlSlot = document.getElementById("home-redirect-bowl-slot");
     if (bowlSlot) {
-      bowlSlot.innerHTML = "";
-      bowlSlot.appendChild(global.makeVisual("cooked", {
+      bowlSlot.replaceChildren(global.makeVisual("cooked", {
         texture: "Fluffy",
         ratio: "4x3",
         mediaKey: "cooked-Fluffy"
@@ -239,10 +239,9 @@
 
     const redirectSackSlot = document.getElementById("home-redirect-sack-slot");
     if (redirectSackSlot) {
-      redirectSackSlot.innerHTML = "";
-      redirectSackSlot.appendChild(global.makeVisual("sack", {
+      redirectSackSlot.replaceChildren(global.makeVisual("sack", {
         variety: "super_sinandomeng",
-        sizeKg: 25,
+        sizeKg: 50,
         ratio: "4x3",
         mediaKey: "sack-super_sinandomeng"
       }));
@@ -285,13 +284,12 @@
     const meta = STAGE_CLIPS[stageIdx];
     if (!holder || !meta) return;
 
-    holder.innerHTML = "";
-    const built = createVideoStageShell(meta.poster, "Journey of a Grain video", true);
+    const built = createVideoStageShell(meta.poster, "Journey of a Grain video", true, false);
     journeyPoster = built.poster;
     journeyVideo = built.video;
     journeyAudioBtn = built.audioBtn;
     journeyShowingVideo = true;
-    holder.appendChild(built.slot);
+    holder.replaceChildren(built.slot);
 
     journeyVideo.addEventListener("loadeddata", function () {
       if (journeyVideo) journeyVideo.classList.add("is-ready");
@@ -398,7 +396,6 @@
         journeyAudioBtn = null;
         activeVideoStage = -1;
         staticStageStart = performance.now();
-        holder.innerHTML = "";
 
         const vis = global.makeVisual("stage", {
           stageIndex: clampedIdx,
@@ -408,14 +405,13 @@
           eager: true
         });
         vis.classList.add("journey-static-stage");
-        holder.appendChild(vis);
+        holder.replaceChildren(vis);
       }
     }
 
     if (sticky) {
-      const isDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const stageColor = isDark ? (stage.bgDark || "#19211b") : stage.bg;
-      sticky.style.setProperty("--stage-bg", stageColor);
+      sticky.style.setProperty("--stage-bg-light", stage.bg);
+      sticky.style.setProperty("--stage-bg-dark", stage.bgDark || "#19211b");
     }
 
     const dots = document.querySelectorAll("#journey-dots-row .stage-dot-btn");

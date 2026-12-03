@@ -7,6 +7,8 @@ if (session_status() === PHP_SESSION_NONE) {
 
 define('SITE_NAME', 'Jhosz Rice Mill');
 define('CUP_ML', 240); // Editable: 1 rice cup measure in milliliters
+define('ALLOWED_SACK_SIZES', [25, 50]);
+define('DEFAULT_SACK_SIZE', 25);
 
 // Real media files mapped from media/ (auto-discovery also checks media/<key>.<ext> for empty slots)
 $MEDIA_FILES = [
@@ -256,7 +258,7 @@ $STAGES = [
     ],
     [
         'title' => 'Packaging',
-        'caption' => 'Optical sorters inspect every kernel before calibrated scales weigh 1 kg to 25 kg Trishia and Alliah sacks at Jhosz Rice Mill in San Juan, Balagtas, Bulacan.',
+        'caption' => 'Optical sorters inspect every kernel before calibrated scales weigh 25 kg and 50 kg Trishia and Alliah sacks at Jhosz Rice Mill in San Juan, Balagtas, Bulacan.',
         'mood' => 6,
         'animType' => 'packaging',
         'bg' => '#eef0ed',
@@ -328,11 +330,9 @@ function get_dish_by_id(string $id): array
 
 function compute_sack_price(int $basePricePerKg, int $sizeKg): int
 {
-    $raw = $basePricePerKg * $sizeKg;
-    if ($sizeKg === 10) {
-        return (int) round($raw * 0.95);
-    }
-    if ($sizeKg === 25) {
+    $normalized = in_array($sizeKg, ALLOWED_SACK_SIZES, true) ? $sizeKg : DEFAULT_SACK_SIZE;
+    $raw = $basePricePerKg * $normalized;
+    if ($normalized === 50) {
         return (int) round($raw * 0.90);
     }
     return (int) round($raw);
@@ -342,6 +342,14 @@ function get_cart(): array
 {
     if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
         $_SESSION['cart'] = [];
+    }
+    // Strictly enforce only 25 kg and 50 kg sacks in session cart
+    $filtered = array_values(array_filter(
+        $_SESSION['cart'],
+        static fn($item): bool => is_array($item) && in_array((int) ($item['sizeKg'] ?? 0), ALLOWED_SACK_SIZES, true)
+    ));
+    if (count($filtered) !== count($_SESSION['cart'])) {
+        $_SESSION['cart'] = $filtered;
     }
     return $_SESSION['cart'];
 }
@@ -355,7 +363,10 @@ function get_cart_summary(): array
 
     foreach ($cart as $index => $item) {
         $prod = get_product_by_id((string) ($item['productId'] ?? 'super_sinandomeng'));
-        $sizeKg = (int) ($item['sizeKg'] ?? 5);
+        $sizeKg = (int) ($item['sizeKg'] ?? DEFAULT_SACK_SIZE);
+        if (!in_array($sizeKg, ALLOWED_SACK_SIZES, true)) {
+            continue;
+        }
         $qty = max(1, (int) ($item['qty'] ?? 1));
         $unitPrice = compute_sack_price((int) $prod['basePricePerKg'], $sizeKg);
         $lineTotal = $unitPrice * $qty;

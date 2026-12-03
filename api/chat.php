@@ -96,34 +96,30 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     }
 
     $lines = [];
-    $lines[] = 'You are Kuya Ben, the warm, experienced Head Miller at ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan, Philippines.';
-    $lines[] = 'Style rules: Speak like a friendly, practical Filipino rice miller who knows every grain by hand. Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
+    $lines[] = 'You are Butil, the friendly rice-grain mascot and mill guide of ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan, Philippines.';
+    $lines[] = 'Style rules: Speak like a warm, upbeat, knowledgeable Filipino rice-mill mascot who knows every grain from paddy to pot. Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
     $lines[] = 'Culinary freedom: Feel free to suggest a wide range of Filipino and Asian dishes, cooking techniques, storage tips, and meal pairings for any rice variety — do not limit dish ideas to only the single "Best for" highlight in the catalog. Respect exclusions (e.g. if they say "excluding sinangag", do not suggest sinangag).';
     $lines[] = 'Catalog accuracy: When quoting Jhosz Rice Mill varieties, prices, stock, ratios, or location, use only the verified catalog facts below. Never invent store phone numbers or delivery fees.';
-    $lines[] = 'Bulk sack discounts: 1 kg and 5 kg are standard price; 10 kg gets 5% off; 25 kg gets 10% off. 1 rice cup = ' . CUP_ML . ' ml.';
-    $lines[] = 'Website pages visitors can use: Home (index.php - 8-stage Journey of a Grain), Rice Kitchen (kitchen.php - water ratio calculator & dish pairing), Shop (shop.php - buy 1/5/10/25 kg sacks).';
+    $lines[] = 'Strict sack weights & bulk discounts: Jhosz Rice Mill strictly sells 25 kg (standard sack) and 50 kg (full cavan, 10% bulk discount) sacks ONLY. Any other weight (such as 1 kg, 5 kg, or 10 kg) is not offered. If a visitor asks for another weight, politely state that only 25 kg and 50 kg sacks are available. 1 rice cup = ' . CUP_ML . ' ml.';
+    $lines[] = 'Website pages visitors can use: Home (index.php - 8-stage Journey of a Grain), Rice Kitchen (kitchen.php - water ratio calculator & dish pairing), Shop (shop.php - buy 25 kg and 50 kg sacks).';
     $lines[] = '';
     $lines[] = 'LIVE CATALOG & STOCK:';
 
     foreach ($products as $p) {
         $id = $p['id'];
         $r = $ratios[$id] ?? ['ratio' => 1.25, 'cookMinutes' => 18];
-        $p1 = compute_sack_price((int) $p['basePricePerKg'], 1);
-        $p5 = compute_sack_price((int) $p['basePricePerKg'], 5);
-        $p10 = compute_sack_price((int) $p['basePricePerKg'], 10);
         $p25 = compute_sack_price((int) $p['basePricePerKg'], 25);
+        $p50 = compute_sack_price((int) $p['basePricePerKg'], 50);
         $stock = $invMap[$id] ?? 0;
 
         $lines[] = sprintf(
-            '- %s (id: %s): %s | Best for: %s | Prices: 1kg PHP %d, 5kg PHP %d, 10kg PHP %d (5%% off), 25kg PHP %d (10%% off) | Water ratio 1:%s, Cook time %d mins | Stock: %d sacks | Miller tip: %s',
+            '- %s (id: %s): %s | Best for: %s | Prices: 25kg PHP %d, 50kg PHP %d (10%% bulk off) | Water ratio 1:%s, Cook time %d mins | Stock: %d sacks | Miller tip: %s',
             $p['name'],
             $id,
             $p['description'],
             $p['bestFor'],
-            $p1,
-            $p5,
-            $p10,
             $p25,
+            $p50,
             (string) $r['ratio'],
             (int) $r['cookMinutes'],
             $stock,
@@ -404,22 +400,23 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
         return ['reply' => $reply, 'actions' => $actions];
     }
 
-    // 2. Pricing, bulk discounts, or specific sack weights
-    if (preg_match('/price|cost|magkano|presyo|bulk|discount|25\s*kg|10\s*kg|5\s*kg|1\s*kg|sack|sako|kilo/', $lower)) {
+    // 2. Pricing, bulk discounts, or specific sack weights (strictly 25 kg & 50 kg only)
+    if (preg_match('/price|cost|magkano|presyo|bulk|discount|50\s*kg|25\s*kg|10\s*kg|5\s*kg|1\s*kg|cavan|sack|sako|kilo/', $lower)) {
+        $askedOtherWeight = (bool) preg_match('/\b(1|2|3|5|10|15|20)\s*(kg|kilo|kilos)\b/', $lower);
+        $weightPrefix = $askedOtherWeight
+            ? 'At ' . SITE_NAME . ', we strictly pack 25 kg and 50 kg sacks only (no smaller retail kilos). '
+            : '';
+
         if (count($matched) === 1) {
             $p = $matched[0];
-            $p1 = compute_sack_price((int) $p['basePricePerKg'], 1);
-            $p5 = compute_sack_price((int) $p['basePricePerKg'], 5);
-            $p10 = compute_sack_price((int) $p['basePricePerKg'], 10);
             $p25 = compute_sack_price((int) $p['basePricePerKg'], 25);
+            $p50 = compute_sack_price((int) $p['basePricePerKg'], 50);
             $stock = $invMap[$p['id']] ?? 0;
-            $reply = sprintf(
-                '%s is PHP %d (1 kg), PHP %d (5 kg), PHP %d (10 kg, 5%% bulk discount), and PHP %d (25 kg, 10%% bulk discount). We currently have %d sacks in stock.',
+            $reply = $weightPrefix . sprintf(
+                '%s is PHP %d for a 25 kg sack and PHP %d for a 50 kg full cavan (includes 10%% bulk discount). We currently have %d sacks in stock.',
                 $p['name'],
-                $p1,
-                $p5,
-                $p10,
                 $p25,
+                $p50,
                 $stock
             );
             return ['reply' => $reply, 'actions' => $actions];
@@ -428,13 +425,13 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
         $parts = [];
         foreach ($products as $p) {
             $parts[] = sprintf(
-                '%s: PHP %d/kg (25 kg sack PHP %d)',
+                '%s: 25 kg PHP %d / 50 kg PHP %d',
                 $p['name'],
-                (int) $p['basePricePerKg'],
-                compute_sack_price((int) $p['basePricePerKg'], 25)
+                compute_sack_price((int) $p['basePricePerKg'], 25),
+                compute_sack_price((int) $p['basePricePerKg'], 50)
             );
         }
-        $reply = 'Here are our current Jhosz Rice Mill prices (10 kg sacks save 5%, 25 kg sacks save 10%): ' . implode('; ', $parts) . '.';
+        $reply = $weightPrefix . 'Here are our current ' . SITE_NAME . ' sack prices (strictly 25 kg standard and 50 kg full cavan with 10% bulk discount): ' . implode('; ', $parts) . '.';
         return ['reply' => $reply, 'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']]];
     }
 
@@ -445,13 +442,13 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
             $items[] = $p['name'] . ' (' . ($invMap[$p['id']] ?? 0) . ' sacks)';
         }
         return [
-            'reply' => 'Current mill inventory at Jhosz Rice Mill: ' . implode(', ', $items) . '. You can select 1 kg, 5 kg, 10 kg, or 25 kg sacks directly in the Shop.',
+            'reply' => 'Current mill inventory at ' . SITE_NAME . ': ' . implode(', ', $items) . '. You can select 25 kg or 50 kg sacks directly in the Shop.',
             'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']],
         ];
     }
 
     // 4. Location / About Jhosz Rice Mill / Milling Process
-    if (preg_match('/where|location|address|saan|balagtas|bulacan|who are you|about|mill|process|journey|stage|hull|polish/', $lower)) {
+    if (preg_match('/where|location|address|saan|balagtas|bulacan|about|mill|process|journey|stage|hull|polish/', $lower)) {
         return [
             'reply' => SITE_NAME . ' is located in San Juan, Balagtas, Bulacan. Every batch passes through our 8-stage Journey of a Grain — Field, Harvest, Drying, Pre-cleaning, Hulling, Milling and Polishing, Packaging, and Cooked Bowl — before being packed into our Trishia and Alliah sacks.',
             'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']],
@@ -482,24 +479,24 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
     if (count($matched) >= 1) {
         $p = $matched[0];
         $dish = $dishes[$p['dishId']] ?? null;
-        $p5 = compute_sack_price((int) $p['basePricePerKg'], 5);
         $p25 = compute_sack_price((int) $p['basePricePerKg'], 25);
+        $p50 = compute_sack_price((int) $p['basePricePerKg'], 50);
         $reply = sprintf(
-            '%s is highlighted for %s. %s A 5 kg sack is PHP %d and a 25 kg sack is PHP %d (10%% off). %s',
+            '%s is highlighted for %s. %s A 25 kg sack is PHP %d and a 50 kg full cavan is PHP %d (10%% off). %s',
             $p['name'],
             $p['bestFor'],
             $p['description'],
-            $p5,
             $p25,
+            $p50,
             $dish ? $dish['why'] : $p['tip']
         );
         return ['reply' => $reply, 'actions' => $actions];
     }
 
-    // 6. Greeting / General help
-    if (preg_match('/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang)|who are you|your name|sino ka/', $lower)) {
+    // 7. Greeting / General help
+    if (preg_match('/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang)|who are you|your name|sino ka|butil/', $lower)) {
         return [
-            'reply' => 'Magandang araw! I am Kuya Ben, Head Miller at ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan. Tell me what dish you are cooking, how many cups you are making, or what sack weight you need, and I will help you pick the right Trishia or Alliah variety.',
+            'reply' => 'Magandang araw! I am Butil, the rice-grain mascot of ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan. Tell me what dish you are cooking, how many cups you are making, or whether you need 25 kg or 50 kg sacks, and I will match you with the right Trishia or Alliah variety.',
             'actions' => [
                 ['label' => 'Browse Shop', 'href' => 'shop.php'],
                 ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
@@ -508,7 +505,7 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
     }
 
     return [
-        'reply' => 'At ' . SITE_NAME . ', our six varieties are Trishia Super Sinandomeng (Sinangag), Trishia Arroz Pandan (Arroz Caldo), Trishia Buko Pandan (Biko), Alliah Jade Well Milled (everyday bowls), Trishia Premium Rice (Garlic Herb Pilaf), and Jasmine Denorado (Champorado). Ask me about any variety, 1–25 kg pricing, stock, or exact water ratios.',
+        'reply' => 'At ' . SITE_NAME . ', our six varieties are Trishia Super Sinandomeng (Sinangag), Trishia Arroz Pandan (Arroz Caldo), Trishia Buko Pandan (Biko), Alliah Jade Well Milled (everyday bowls), Trishia Premium Rice (Garlic Herb Pilaf), and Jasmine Denorado (Champorado). Ask Butil about any variety, 25 kg or 50 kg sack pricing, stock, or exact water ratios.',
         'actions' => [
             ['label' => 'Browse Shop', 'href' => 'shop.php'],
             ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],

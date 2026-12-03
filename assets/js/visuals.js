@@ -112,9 +112,9 @@
     const id = nextUid("sack");
     const vKey = options.variety || "super_sinandomeng";
     const style = VARIETY_STYLES[vKey] || VARIETY_STYLES.super_sinandomeng;
-    const sizeKg = options.sizeKg || 5;
-    const scaleMap = { 1: 0.78, 5: 0.92, 10: 1.04, 25: 1.15 };
-    const sc = scaleMap[sizeKg] || 0.92;
+    const sizeKg = options.sizeKg === 50 ? 50 : 25;
+    const scaleMap = { 25: 0.94, 50: 1.14 };
+    const sc = scaleMap[sizeKg] || 0.94;
     const brandText = getSiteLabel();
 
     return (
@@ -670,6 +670,10 @@
       slot.setAttribute("data-media", opts.mediaNote);
     }
 
+    if (type === "sack") {
+      slot.dataset.sackSize = String(opts.sizeKg === 50 ? 50 : 25);
+    }
+
     let svgMarkup = "";
     if (type === "sack") svgMarkup = buildSackSVG(opts);
     else if (type === "grains") svgMarkup = buildGrainsSVG(opts);
@@ -784,7 +788,12 @@
       } else {
         const img = document.createElement("img");
         img.className = "real-media-el" + (isCutout ? " real-media-contain" : "");
-        img.loading = opts.eager ? "eager" : "lazy";
+        if (opts.fetchPriority === "high") {
+          img.loading = "eager";
+          img.fetchPriority = "high";
+        } else {
+          img.loading = opts.eager ? "eager" : "lazy";
+        }
         img.decoding = "async";
         img.src = parsed.baseSrc;
         img.alt = opts.label || (opts.variety ? (opts.variety.replace(/_/g, " ") + " " + type) : type);
@@ -797,6 +806,13 @@
         };
         slot.appendChild(img);
       }
+    }
+
+    if (type === "sack" && opts.showWeightBadge) {
+      const weightBadge = document.createElement("span");
+      weightBadge.className = "sack-weight-badge";
+      weightBadge.textContent = (opts.sizeKg === 50 ? 50 : 25) + " kg";
+      slot.appendChild(weightBadge);
     }
 
     return slot;

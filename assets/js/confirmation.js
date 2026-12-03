@@ -27,7 +27,7 @@
     const data = global.RICEMILL_DATA || {};
     const conf = data.confirmation || {
       firstProductId: "super_sinandomeng",
-      firstSizeKg: 5,
+      firstSizeKg: 25,
       dishId: "sinangag",
       initialStep: 0
     };
@@ -37,10 +37,10 @@
 
     const sackSlot = document.getElementById("conf-sack-visual-slot");
     if (sackSlot) {
-      sackSlot.innerHTML = "";
-      sackSlot.appendChild(global.makeVisual("sack", {
+      sackSlot.replaceChildren(global.makeVisual("sack", {
         variety: conf.firstProductId,
-        sizeKg: conf.firstSizeKg || 5,
+        sizeKg: conf.firstSizeKg === 50 ? 50 : 25,
+        showWeightBadge: true,
         ratio: "4x3",
         mediaKey: "sack-" + conf.firstProductId,
         mediaNote: "Sample visual - ordered rice sack preview"

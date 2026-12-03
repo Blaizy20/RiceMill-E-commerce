@@ -44,6 +44,30 @@
   padding: 0.45rem;
 }
 
+.visual-slot[data-sack-size="25"] .real-media-el {
+  transform: scale(0.91);
+}
+
+.visual-slot[data-sack-size="50"] .real-media-el {
+  transform: scale(1);
+}
+
+.sack-weight-badge {
+  position: absolute;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  z-index: 4;
+  background: rgba(20, 26, 21, 0.84);
+  color: #f6f7f3;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 195, 117, 0.6);
+  pointer-events: none;
+}
+
 .video-frame-wrap.playing img.real-media-el:not(.real-media-contain) {
   animation: kenBurnsSlow 16s ease-in-out infinite;
   transform-origin: center center;
@@ -427,7 +451,7 @@
   border-radius: 10px;
   overflow: hidden;
   user-select: none;
-  touch-action: none;
+  touch-action: pan-y;
   box-shadow: var(--shadow-soft);
 }
 
@@ -541,13 +565,21 @@
 }
 
 .timeline-animate .timeline-step {
-  animation: timelineIn 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: timelineIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.timeline-animate .timeline-step:nth-child(1) { animation-delay: 50ms; }
-.timeline-animate .timeline-step:nth-child(2) { animation-delay: 140ms; }
-.timeline-animate .timeline-step:nth-child(3) { animation-delay: 230ms; }
-.timeline-animate .timeline-step:nth-child(4) { animation-delay: 320ms; }
+@supports (animation-delay: calc(sibling-index() * 0.1s)) {
+  .timeline-animate .timeline-step {
+    animation-delay: calc(50ms + (sibling-index() - 1) * 90ms);
+  }
+}
+
+@supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+  .timeline-animate .timeline-step:nth-child(1) { animation-delay: 50ms; }
+  .timeline-animate .timeline-step:nth-child(2) { animation-delay: 140ms; }
+  .timeline-animate .timeline-step:nth-child(3) { animation-delay: 230ms; }
+  .timeline-animate .timeline-step:nth-child(4) { animation-delay: 320ms; }
+}
 
 .timeline-step-title {
   font-size: 1.05rem;
@@ -670,13 +702,13 @@
   }
 }
 
-/* KUYA BEN — MORPHING PILL-TO-CHAT PERSONA WIDGET */
+/* BUTIL — MORPHING PILL-TO-CHAT MASCOT WIDGET */
 .chat-shell {
   position: fixed;
   right: 1.25rem;
   bottom: 1.25rem;
   z-index: 240;
-  width: 172px;
+  width: 148px;
   height: 48px;
   border-radius: 24px;
   background: var(--accent-fill);
@@ -696,6 +728,12 @@
   background: var(--accent-fill-hover);
   border-color: var(--accent-fill-hover);
   transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chat-shell:not(.is-open):hover .chat-emblem-sm {
+    transform: rotate(-7deg) scale(1.06);
+  }
 }
 
 .chat-shell.is-open {
@@ -744,6 +782,18 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  border-radius: 50%;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-bot-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  margin-top: 2px;
   border-radius: 50%;
 }
 
@@ -839,6 +889,8 @@
 
 .chat-msg-row {
   display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
   animation: chatBubbleIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -938,15 +990,18 @@
 
 .chat-input {
   flex: 1;
+  width: 100%;
   min-width: 0;
-  min-height: 42px;
-  max-height: 124px;
+  height: auto;
+  field-sizing: content;
+  min-block-size: 42px;
+  max-block-size: 124px;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border-gray);
   border-radius: 8px;
   background: var(--bg-card);
   color: var(--text-black);
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   font-size: 0.9rem;
   line-height: 1.42;
   resize: none;

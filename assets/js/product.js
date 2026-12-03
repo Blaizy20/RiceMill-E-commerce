@@ -1,7 +1,7 @@
 /* Product Page Controller: Size Switcher, Cook Clip, Mini Pot, Drag Comparison, Timeline & Miller */
 (function (global) {
   let activeProductId = "super_sinandomeng";
-  let activeProductSizeKg = 5;
+  let activeProductSizeKg = 25;
   let prodMiniCups = 2;
   let prodMiniTexture = "Fluffy";
 
@@ -15,22 +15,23 @@
   function renderProdHeaderVisual() {
     const slot = document.getElementById("prod-header-visual-slot");
     if (!slot) return;
-    slot.innerHTML = "";
-    slot.appendChild(global.makeVideoFrame("sack", {
+    slot.replaceChildren(global.makeVideoFrame("sack", {
       variety: activeProductId,
       sizeKg: activeProductSizeKg,
+      showWeightBadge: true,
       ratio: "4x3",
       mediaKey: "sack-" + activeProductId,
       durationSec: 20,
       initialSec: 5,
-      eager: true
+      eager: true,
+      fetchPriority: "high"
     }));
   }
 
   function renderOriginTimeline() {
     const wrap = document.getElementById("prod-origin-timeline");
     if (!wrap) return;
-    wrap.innerHTML = "";
+    wrap.replaceChildren();
 
     const stepsData = [
       {
@@ -91,6 +92,7 @@
   }
 
   function setProdPageSize(sizeKg) {
+    if (sizeKg !== 25 && sizeKg !== 50) return;
     activeProductSizeKg = sizeKg;
     const prod = getActiveProduct();
     if (!prod) return;
@@ -102,12 +104,12 @@
 
     if (priceEl) priceEl.textContent = "PHP " + price;
     if (discEl) {
-      discEl.textContent =
-        sizeKg === 10 ? "Includes 5% bulk sack discount" :
-        (sizeKg === 25 ? "Includes 10% bulk sack discount" : "");
+      discEl.textContent = sizeKg === 50 ? "Includes 10% bulk sack discount" : "";
     }
     for (let i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("btn-active", btns[i].textContent.trim() === (sizeKg + " kg"));
+      const isSelected = Number(btns[i].getAttribute("data-size-kg")) === sizeKg;
+      btns[i].classList.toggle("btn-active", isSelected);
+      btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
     }
 
     renderProdHeaderVisual();
@@ -131,7 +133,9 @@
     prodMiniTexture = tex;
     const btns = document.querySelectorAll("#prod-mini-texture-btns button");
     for (let i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("btn-active", btns[i].textContent === tex);
+      const isSelected = btns[i].textContent === tex;
+      btns[i].classList.toggle("btn-active", isSelected);
+      btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
     }
     updateProdMiniPot();
   }
@@ -209,7 +213,7 @@
     const prod = getActiveProduct();
     if (!prod) return;
     activeProductId = prod.id;
-    activeProductSizeKg = 5;
+    activeProductSizeKg = 25;
     prodMiniCups = 2;
     prodMiniTexture = "Fluffy";
 
@@ -220,14 +224,12 @@
     const rawLayer = document.getElementById("compare-raw-layer");
     const cookedLayer = document.getElementById("compare-cooked-layer");
     if (rawLayer && cookedLayer) {
-      rawLayer.innerHTML = "";
-      cookedLayer.innerHTML = "";
-      rawLayer.appendChild(global.makeVisual("grains", {
+      rawLayer.replaceChildren(global.makeVisual("grains", {
         variety: prod.id,
         ratio: "16x9",
         mediaKey: "grains-" + prod.id
       }));
-      cookedLayer.appendChild(global.makeVisual("cooked", {
+      cookedLayer.replaceChildren(global.makeVisual("cooked", {
         variety: prod.id,
         texture: "Fluffy",
         ratio: "16x9",
@@ -240,8 +242,7 @@
 
     const millerPrev = document.getElementById("prod-miller-preview-slot");
     if (millerPrev) {
-      millerPrev.innerHTML = "";
-      millerPrev.appendChild(global.makeVisual("miller", {
+      millerPrev.replaceChildren(global.makeVisual("miller", {
         ratio: "16x9",
         mediaKey: "miller"
       }));
