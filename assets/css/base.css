@@ -328,7 +328,7 @@ main.page-main.page-enter {
 }
 
 /* SKIP LINK & VISUALLY HIDDEN UTILITY */
-.visually-hidden:where(:not(:focus-within, :active)) {
+.visually-hidden {
   position: absolute !important;
   clip-path: inset(50%) !important;
   overflow: hidden !important;

@@ -14,9 +14,9 @@ $cartSummary = get_cart_summary();
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title><?= h($pageTitle) ?></title>
-  <link rel="stylesheet" href="assets/css/base.css">
-  <link rel="stylesheet" href="assets/css/components.css">
-  <link rel="stylesheet" href="assets/css/pages.css">
+  <link rel="stylesheet" href="<?= h(asset_url('assets/css/base.css')) ?>">
+  <link rel="stylesheet" href="<?= h(asset_url('assets/css/components.css')) ?>">
+  <link rel="stylesheet" href="<?= h(asset_url('assets/css/pages.css')) ?>">
 </head>
 <body>
   <div id="nav-progress-bar" class="nav-progress-bar" aria-hidden="true"></div>

@@ -18,6 +18,13 @@ if (!is_array($payload)) {
     $payload = $_POST;
 }
 
+const CHAT_PERSONA_VERSION = 'butil-v1';
+
+if (($_SESSION['chat_persona_version'] ?? '') !== CHAT_PERSONA_VERSION) {
+    unset($_SESSION['chat_interaction_id'], $_SESSION['chat_history']);
+    $_SESSION['chat_persona_version'] = CHAT_PERSONA_VERSION;
+}
+
 if (($payload['action'] ?? '') === 'reset') {
     unset($_SESSION['chat_interaction_id'], $_SESSION['chat_history']);
     echo json_encode(['ok' => true]);

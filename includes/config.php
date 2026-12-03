@@ -274,6 +274,17 @@ $STAGES = [
     ],
 ];
 
+function asset_url(string $relativePath): string
+{
+    $clean = ltrim($relativePath, '/');
+    if ($clean === '' || str_contains($clean, '?')) {
+        return $clean;
+    }
+    $full = dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $clean);
+    $mtime = is_file($full) ? (int) @filemtime($full) : 0;
+    return $mtime > 0 ? ($clean . '?v=' . $mtime) : $clean;
+}
+
 function resolve_media_files(array $configured): array
 {
     $mediaDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'media';
@@ -282,6 +293,7 @@ function resolve_media_files(array $configured): array
 
     foreach ($configured as $key => $path) {
         if ($path !== '') {
+            $resolved[$key] = asset_url($path);
             continue;
         }
         $preferVideo = in_array($key, $videoFirstKeys, true)
@@ -294,8 +306,7 @@ function resolve_media_files(array $configured): array
         foreach ($exts as $ext) {
             $candidate = $mediaDir . DIRECTORY_SEPARATOR . $key . '.' . $ext;
             if (is_file($candidate)) {
-                $mtime = (int) @filemtime($candidate);
-                $resolved[$key] = 'media/' . $key . '.' . $ext . ($mtime > 0 ? '?v=' . $mtime : '');
+                $resolved[$key] = asset_url('media/' . $key . '.' . $ext);
                 break;
             }
         }
@@ -305,6 +316,16 @@ function resolve_media_files(array $configured): array
 }
 
 $MEDIA_FILES = resolve_media_files($MEDIA_FILES);
+
+$STAGE_CLIPS = [
+    0 => ['url' => asset_url('media/journey-clips/stage-0.mp4'), 'poster' => asset_url('media/journey-posters/stage-0.webp'), 'duration' => 9.85],
+    1 => ['url' => asset_url('media/journey-clips/stage-1.mp4'), 'poster' => asset_url('media/journey-posters/stage-1.webp'), 'duration' => 9.8],
+    2 => ['url' => asset_url('media/journey-clips/stage-2.mp4'), 'poster' => asset_url('media/journey-posters/stage-2.webp'), 'duration' => 9.8],
+    3 => ['url' => asset_url('media/journey-clips/stage-3.mp4'), 'poster' => asset_url('media/journey-posters/stage-3.webp'), 'duration' => 9.8],
+    4 => ['url' => asset_url('media/journey-clips/stage-4.mp4'), 'poster' => asset_url('media/journey-posters/stage-4.webp'), 'duration' => 9.05],
+    5 => ['url' => asset_url('media/journey-clips/stage-5.mp4'), 'poster' => asset_url('media/journey-posters/stage-5.webp'), 'duration' => 9.97],
+    6 => ['url' => asset_url('media/journey-clips/stage-6.mp4'), 'poster' => asset_url('media/journey-posters/stage-6.webp'), 'duration' => 9.05],
+];
 
 function h(string $str): string
 {

@@ -9,6 +9,7 @@ $clientBootstrap = array_merge([
     'page' => $activePage ?? 'home',
     'cupMl' => CUP_ML,
     'mediaFiles' => $MEDIA_FILES,
+    'stageClips' => $STAGE_CLIPS,
     'products' => $PRODUCTS,
     'ratios' => $RATIOS,
     'textureAdjust' => $TEXTURE_ADJUST,
@@ -178,16 +179,16 @@ $clientBootstrap = array_merge([
     <?= h(SITE_NAME) ?> &middot; San Juan, Balagtas, Bulacan
   </footer>
 
-  <script src="assets/js/audio.js"></script>
-  <script src="assets/js/visuals.js"></script>
-  <script src="assets/js/components.js"></script>
-  <script src="assets/js/home.js"></script>
-  <script src="assets/js/kitchen.js"></script>
-  <script src="assets/js/shop.js"></script>
-  <script src="assets/js/product.js"></script>
-  <script src="assets/js/confirmation.js"></script>
-  <script src="assets/js/admin.js"></script>
-  <script src="assets/js/router.js"></script>
-  <script src="assets/js/chat.js"></script>
+  <script src="<?= h(asset_url('assets/js/audio.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/visuals.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/components.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/home.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/kitchen.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/shop.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/product.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/confirmation.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/admin.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/router.js')) ?>"></script>
+  <script src="<?= h(asset_url('assets/js/chat.js')) ?>"></script>
 </body>
 </html>

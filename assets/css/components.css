@@ -979,8 +979,10 @@
 }
 
 .chat-input-form {
-  display: flex;
-  align-items: flex-end;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: 0.5rem;
   padding: 0.65rem 0.85rem;
   border-top: 1px solid var(--border-gray);
@@ -989,9 +991,9 @@
 }
 
 .chat-input {
-  flex: 1;
+  inline-size: 100%;
   width: 100%;
-  min-width: 0;
+  min-inline-size: 0;
   height: auto;
   field-sizing: content;
   min-block-size: 42px;

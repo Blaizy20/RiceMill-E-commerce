@@ -1,14 +1,20 @@
 /* Home Page Controller: 30fps RAM-Blob Stage Videos, Live Synced Progress Bar, Autoplay + Scroll-Scrub & Native Audio */
 (function (global) {
-  const STAGE_CLIPS = {
+  const DEFAULT_STAGE_CLIPS = {
     0: { url: "media/journey-clips/stage-0.mp4", poster: "media/journey-posters/stage-0.webp", duration: 9.85 }, // Field
     1: { url: "media/journey-clips/stage-1.mp4", poster: "media/journey-posters/stage-1.webp", duration: 9.8 },  // Harvest
     2: { url: "media/journey-clips/stage-2.mp4", poster: "media/journey-posters/stage-2.webp", duration: 9.8 },  // Drying
     3: { url: "media/journey-clips/stage-3.mp4", poster: "media/journey-posters/stage-3.webp", duration: 9.8 },  // Pre-cleaning
     4: { url: "media/journey-clips/stage-4.mp4", poster: "media/journey-posters/stage-4.webp", duration: 9.05 }, // Hulling
-    5: { url: "media/journey-clips/stage-5.mp4", poster: "media/journey-posters/stage-5.webp", duration: 8.9 },  // Milling & Polishing
+    5: { url: "media/journey-clips/stage-5.mp4", poster: "media/journey-posters/stage-5.webp", duration: 9.97 }, // Milling & Polishing
     6: { url: "media/journey-clips/stage-6.mp4", poster: "media/journey-posters/stage-6.webp", duration: 9.05 }  // Packaging
   };
+
+  function getStageClip(stageIdx) {
+    const fromData = global.RICEMILL_DATA && global.RICEMILL_DATA.stageClips;
+    if (fromData && fromData[stageIdx]) return fromData[stageIdx];
+    return DEFAULT_STAGE_CLIPS[stageIdx] || null;
+  }
 
   const blobUrlCache = {};
   const blobPromises = {};
@@ -29,6 +35,7 @@
   let journeyShowingVideo = false;
   let journeyInView = false;
   let journeyScrubUntil = 0;
+  let isScrubbingBar = false;
   let activeVideoStage = -1;
   let staticStageStart = 0;
 
@@ -49,27 +56,28 @@
   }
 
   function loadClipBlob(stageIdx) {
-    const meta = STAGE_CLIPS[stageIdx];
+    const meta = getStageClip(stageIdx);
     if (!meta) return Promise.resolve("");
-    if (blobUrlCache[stageIdx]) return Promise.resolve(blobUrlCache[stageIdx]);
-    if (blobPromises[stageIdx]) return blobPromises[stageIdx];
+    const cacheKey = stageIdx + "|" + meta.url;
+    if (blobUrlCache[cacheKey]) return Promise.resolve(blobUrlCache[cacheKey]);
+    if (blobPromises[cacheKey]) return blobPromises[cacheKey];
 
-    blobPromises[stageIdx] = fetch(meta.url)
+    blobPromises[cacheKey] = fetch(meta.url)
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.blob();
       })
       .then(function (blob) {
         const objUrl = URL.createObjectURL(blob);
-        blobUrlCache[stageIdx] = objUrl;
+        blobUrlCache[cacheKey] = objUrl;
         return objUrl;
       })
       .catch(function () {
-        delete blobPromises[stageIdx];
+        delete blobPromises[cacheKey];
         return meta.url;
       });
 
-    return blobPromises[stageIdx];
+    return blobPromises[cacheKey];
   }
 
   function preloadClipsSequentially(order) {
@@ -271,17 +279,105 @@
     row.innerHTML = html;
   }
 
-  function updateProgressBar(pct) {
-    const clamped = global.clamp(pct, 0, 100);
-    const fill = document.getElementById("journey-progress-fill");
-    const marker = document.getElementById("journey-grain-marker");
-    if (fill) fill.style.width = clamped.toFixed(2) + "%";
-    if (marker) marker.style.left = clamped.toFixed(2) + "%";
+  function updateProgressBar(pct, skipValueWrite) {
+    const clamped = global.clamp(Number(pct) || 0, 0, 100);
+    const scrubber = document.getElementById("journey-scrubber");
+    if (scrubber) {
+      if (!skipValueWrite && !isScrubbingBar) {
+        scrubber.value = clamped.toFixed(2);
+      }
+      scrubber.style.setProperty("--attr-min", scrubber.min || "0");
+      scrubber.style.setProperty("--attr-max", scrubber.max || "100");
+      scrubber.style.setProperty("--control-value", clamped.toFixed(2));
+      const stages = getStages();
+      const stage = stages[currentStageIndex];
+      if (stage) {
+        scrubber.setAttribute(
+          "aria-valuetext",
+          "Stage " + (currentStageIndex + 1) + " of " + stages.length + ": " + stage.title
+        );
+      }
+    }
+  }
+
+  function scrubToTimelinePercent(pct, syncScrollNow) {
+    const stages = getStages();
+    const stageCount = stages.length || 8;
+    const denomStages = Math.max(1, stageCount - 1);
+    const clamped = global.clamp(Number(pct) || 0, 0, 100);
+
+    let stageIdx = 0;
+    let localRatio = 0;
+    if (clamped >= 99.5) {
+      stageIdx = stageCount - 1;
+      localRatio = 0;
+    } else {
+      const stageFloat = (clamped / 100) * denomStages;
+      stageIdx = Math.min(stageCount - 2, Math.floor(stageFloat));
+      localRatio = global.clamp(stageFloat - stageIdx, 0, 0.98);
+    }
+
+    journeyScrubUntil = performance.now() + 450;
+
+    if (stageIdx !== currentStageIndex) {
+      setStage(stageIdx, localRatio, true);
+    } else if (journeyVideo && !isReducedMotion() && journeyVideo.readyState >= 1 && isFinite(journeyVideo.duration)) {
+      if (!journeyVideo.paused) journeyVideo.pause();
+      try { journeyVideo.currentTime = localRatio * journeyVideo.duration; } catch (e) {}
+    }
+
+    updateProgressBar(clamped, true);
+
+    if (syncScrollNow) {
+      const wrapper = document.getElementById("journey-wrapper");
+      if (wrapper) {
+        const wrapperTop = wrapper.getBoundingClientRect().top + window.scrollY;
+        const scrollable = wrapper.offsetHeight - window.innerHeight;
+        if (scrollable > 0) {
+          const scrollFraction = global.clamp((stageIdx + localRatio) / stageCount, 0, 0.995);
+          const targetScroll = wrapperTop + scrollFraction * scrollable;
+          ignoreScrollUntil = performance.now() + 300;
+          window.scrollTo({ top: targetScroll, behavior: "auto" });
+        }
+      }
+    }
+  }
+
+  function finishActiveScrub() {
+    if (!isScrubbingBar) return;
+    isScrubbingBar = false;
+    const scrubber = document.getElementById("journey-scrubber");
+    if (scrubber) {
+      scrubToTimelinePercent(scrubber.value, true);
+    }
+    journeyScrubUntil = performance.now() + 180;
+  }
+
+  function wireJourneyScrubber() {
+    const scrubber = document.getElementById("journey-scrubber");
+    if (!scrubber || scrubber.dataset.wired) return;
+    scrubber.dataset.wired = "1";
+
+    scrubber.addEventListener("pointerdown", function () {
+      isScrubbingBar = true;
+      unlockStageAudioIfAllowed();
+    });
+
+    scrubber.addEventListener("input", function () {
+      unlockStageAudioIfAllowed();
+      scrubToTimelinePercent(scrubber.value, false);
+    });
+
+    scrubber.addEventListener("change", function () {
+      isScrubbingBar = false;
+      scrubToTimelinePercent(scrubber.value, true);
+      journeyScrubUntil = performance.now() + 180;
+    });
   }
 
   function mountJourneyVideoShell(stageIdx) {
     const holder = document.getElementById("journey-visual-holder");
-    const meta = STAGE_CLIPS[stageIdx];
+    const meta = getStageClip(stageIdx);
     if (!holder || !meta) return;
 
     const built = createVideoStageShell(meta.poster, "Journey of a Grain video", true, false);
@@ -300,7 +396,7 @@
 
     // Smooth auto-advance to next stage when current clip finishes playing
     journeyVideo.addEventListener("ended", function () {
-      if (!isHomeMounted || !journeyInView || isReducedMotion()) return;
+      if (!isHomeMounted || !journeyInView || isReducedMotion() || isScrubbingBar) return;
       if (performance.now() < journeyScrubUntil) return;
       const stages = getStages();
       const nextIdx = (currentStageIndex + 1) % (stages.length || 8);
@@ -311,7 +407,7 @@
   }
 
   function loadStageClipIntoVideo(stageIdx, startRatio) {
-    const meta = STAGE_CLIPS[stageIdx];
+    const meta = getStageClip(stageIdx);
     if (!meta || !journeyVideo) return;
 
     activeVideoStage = stageIdx;
@@ -332,15 +428,16 @@
           try { journeyVideo.currentTime = targetRatio * dur; } catch (e) {}
         }
         applyAudioMuteState();
-        if (!isReducedMotion() && journeyInView && performance.now() >= journeyScrubUntil) {
+        if (!isReducedMotion() && journeyInView && !isScrubbingBar && performance.now() >= journeyScrubUntil) {
           const p = journeyVideo.play();
           if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
         }
       };
     }
 
-    if (blobUrlCache[stageIdx]) {
-      attachSource(blobUrlCache[stageIdx]);
+    const cacheKey = stageIdx + "|" + meta.url;
+    if (blobUrlCache[cacheKey]) {
+      attachSource(blobUrlCache[cacheKey]);
     } else if (document.readyState === "complete") {
       loadClipBlob(stageIdx).then(attachSource);
     } else {
@@ -352,14 +449,14 @@
     }
   }
 
-  function setStage(index, initialRatio) {
+  function setStage(index, initialRatio, skipSliderSync) {
     const stages = getStages();
     if (!stages.length) return;
 
     const clampedIdx = global.clamp(index, 0, stages.length - 1);
     currentStageIndex = clampedIdx;
     const stage = stages[clampedIdx];
-    const meta = STAGE_CLIPS[clampedIdx];
+    const meta = getStageClip(clampedIdx);
 
     const counterEl = document.getElementById("journey-stage-counter");
     const titleEl = document.getElementById("journey-stage-title");
@@ -385,7 +482,7 @@
         }
         loadStageClipIntoVideo(clampedIdx, initialRatio || 0);
         // Preload upcoming stage clip in background so transition has zero pause
-        if (STAGE_CLIPS[clampedIdx + 1]) {
+        if (getStageClip(clampedIdx + 1)) {
           loadClipBlob(clampedIdx + 1);
         }
       } else {
@@ -422,9 +519,11 @@
       else dots[i].removeAttribute("aria-current");
     }
 
-    const denomStages = Math.max(1, stages.length - 1);
-    const startPct = ((clampedIdx + (initialRatio || 0)) / denomStages) * 100;
-    updateProgressBar(startPct);
+    if (!skipSliderSync) {
+      const denomStages = Math.max(1, stages.length - 1);
+      const startPct = ((clampedIdx + (initialRatio || 0)) / denomStages) * 100;
+      updateProgressBar(startPct, false);
+    }
   }
 
   function goToStage(i) {
@@ -501,7 +600,7 @@
       if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
     }
 
-    if (!isUserScroll || now < ignoreScrollUntil) return;
+    if (!isUserScroll || isScrubbingBar || now < ignoreScrollUntil) return;
 
     const denom = rect.height - window.innerHeight;
     if (denom <= 0 || !journeyInView) return;
@@ -548,7 +647,7 @@
     const stageCount = stages.length || 8;
     const denomStages = Math.max(1, stageCount - 1);
 
-    if (journeyInView && !reduced && now >= journeyScrubUntil) {
+    if (journeyInView && !reduced && !isScrubbingBar && now >= journeyScrubUntil) {
       if (journeyShowingVideo && journeyVideo && journeyVideo.src) {
         if (journeyVideo.paused && journeyVideo.readyState >= 2 && !journeyVideo.ended) {
           applyAudioMuteState();
@@ -556,7 +655,7 @@
           if (p && typeof p.then === "function") p.then(updateAudioButtonUI).catch(updateAudioButtonUI);
         }
 
-        const meta = STAGE_CLIPS[currentStageIndex];
+        const meta = getStageClip(currentStageIndex);
         const dur = (isFinite(journeyVideo.duration) && journeyVideo.duration > 0)
           ? journeyVideo.duration
           : (meta ? meta.duration : 9.5);
@@ -591,9 +690,12 @@
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", function () { handleScroll(false); }, { passive: true });
   document.addEventListener("pointerdown", onFirstInteraction, { passive: true });
+  window.addEventListener("pointerup", finishActiveScrub);
+  window.addEventListener("pointercancel", finishActiveScrub);
 
   function mountHome() {
     isHomeMounted = true;
+    isScrubbingBar = false;
     currentStageIndex = 0;
     lastScrollY = window.scrollY;
     ignoreScrollUntil = 0;
@@ -604,6 +706,7 @@
 
     renderHomeVisuals();
     renderJourneyDots();
+    wireJourneyScrubber();
     setStage(0, 0);
     handleScroll(false);
 
@@ -626,6 +729,7 @@
 
   function unmountHome() {
     isHomeMounted = false;
+    isScrubbingBar = false;
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
