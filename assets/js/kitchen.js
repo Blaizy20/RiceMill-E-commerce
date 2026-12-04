@@ -172,6 +172,7 @@
     const timeEl = document.getElementById("kitchen-res-time");
     const tipEl = document.getElementById("kitchen-variety-tip");
     const bestForEl = document.getElementById("kitchen-variety-bestfor");
+    const porridgeNoteEl = document.getElementById("kitchen-porridge-note");
     const potNameEl = document.getElementById("kitchen-pot-variety-name");
     const potLinkEl = document.getElementById("kitchen-pot-shop-link");
     const decBtn = document.getElementById("kitchen-cups-dec");
@@ -186,7 +187,15 @@
     if (waterEl) waterEl.textContent = calc.waterCups + " cups (" + calc.waterMl + " ml)";
     if (timeEl) timeEl.textContent = calc.minutes + " mins";
     if (tipEl && prod) tipEl.textContent = prod.tip;
-    if (bestForEl && prod) bestForEl.textContent = "Best for: " + prod.bestFor;
+    if (bestForEl && prod) bestForEl.textContent = "Best for " + prod.bestFor;
+    if (porridgeNoteEl && prod) {
+      const isPorridgeVariety = /arroz\s*caldo|champorado/i.test(String(prod.bestFor || ""));
+      porridgeNoteEl.hidden = !isPorridgeVariety;
+      if (isPorridgeVariety) {
+        porridgeNoteEl.textContent =
+          "Steamed ratio — add extra broth or water while simmering for " + prod.bestFor + ".";
+      }
+    }
     if (potNameEl && prod) potNameEl.textContent = prod.name;
     if (potLinkEl && prod) potLinkEl.href = "shop.php?variety=" + encodeURIComponent(prod.id);
 
@@ -371,6 +380,31 @@
     saveKitchenState();
   }
 
+  function askButilFromKitchen() {
+    const sel = document.getElementById("kitchen-variety-select");
+    const prodId = (sel && sel.value) || DEFAULT_VARIETY;
+    const products = getProducts();
+    const prod = products.find(function (p) { return p.id === prodId; }) || products[0];
+    const varietyName = (prod && prod.name) || "this rice";
+    const cupWord = kitchenCups === 1 ? "cup" : "cups";
+    const prompt =
+      "I'm cooking " +
+      kitchenCups +
+      " " +
+      cupWord +
+      " of " +
+      varietyName +
+      " (" +
+      kitchenTexture +
+      "). How should I adjust the water for stovetop kaldero, newly harvested rice, or porridge?";
+
+    if (typeof global.prefillChatPrompt === "function") {
+      global.prefillChatPrompt(prompt);
+    } else if (typeof global.toggleChatWidget === "function") {
+      global.toggleChatWidget(true);
+    }
+  }
+
   function syncDishFilterToSelected() {
     const sel = document.getElementById("kitchen-variety-select");
     const prodId = (sel && sel.value) || DEFAULT_VARIETY;
@@ -463,5 +497,6 @@
   global.resetKitchenCooking = resetKitchenCooking;
   global.filterKitchenDishes = filterKitchenDishes;
   global.syncDishFilterToSelected = syncDishFilterToSelected;
+  global.askButilFromKitchen = askButilFromKitchen;
   global.loadVarietyInKitchen = loadVarietyInKitchen;
 })(window);

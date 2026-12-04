@@ -30,28 +30,29 @@ function trim_variety_prefix(string $why, string $varietyName): string
     <div class="kitchen-studio-grid">
       <!-- Left Column: Controls & Output -->
       <div class="card kitchen-guide-card">
-        <h2 class="section-heading-md stack-sm">Rice Water Calculator</h2>
+        <h2 class="section-heading-md">Rice Water Calculator</h2>
 
-        <div class="control-group">
-          <label class="control-label" for="kitchen-variety-select">Select Rice Variety</label>
-          <select id="kitchen-variety-select" class="kitchen-select" onchange="playClick(); updateKitchenCalc()">
+        <div class="control-group kitchen-variety-group">
+          <label class="control-label" for="kitchen-variety-select">Rice Variety</label>
+          <select id="kitchen-variety-select" name="variety" class="kitchen-select" onchange="playClick(); updateKitchenCalc()">
             <?php foreach ($PRODUCTS as $prod): ?>
               <option value="<?= h($prod['id']) ?>"><?= h($prod['name']) ?></option>
             <?php endforeach; ?>
           </select>
-          <div class="kitchen-variety-meta">
-            <span class="tag" id="kitchen-variety-bestfor">Best for: <?= h($PRODUCTS[0]['bestFor']) ?></span>
+          <p class="kitchen-variety-meta">
+            <span id="kitchen-variety-bestfor">Best for <?= h($PRODUCTS[0]['bestFor']) ?></span>
+            <span class="kitchen-meta-sep" aria-hidden="true">&middot;</span>
             <button type="button" class="kitchen-sync-dish-link" onclick="playClick(); syncDishFilterToSelected()">
-              View paired dish <span aria-hidden="true">&darr;</span>
+              View dish <span aria-hidden="true">&darr;</span>
             </button>
-          </div>
+          </p>
         </div>
 
         <div class="kitchen-measure-row">
           <div class="control-group">
             <span class="control-label" id="kitchen-cups-label">Dry Rice (1&ndash;10 cups)</span>
-            <div class="inline-controls" role="group" aria-labelledby="kitchen-cups-label">
-              <button type="button" id="kitchen-cups-dec" class="btn-stepper" onclick="playClick(); changeKitchenCups(-1)" aria-label="Decrease rice cups">-</button>
+            <div class="inline-controls kitchen-stepper-group" role="group" aria-labelledby="kitchen-cups-label">
+              <button type="button" id="kitchen-cups-dec" class="btn-stepper" onclick="playClick(); changeKitchenCups(-1)" aria-label="Decrease rice cups">&minus;</button>
               <strong id="kitchen-cups-display" class="kitchen-cups-readout" aria-live="polite">2 cups</strong>
               <button type="button" id="kitchen-cups-inc" class="btn-stepper" onclick="playClick(); changeKitchenCups(1)" aria-label="Increase rice cups">+</button>
             </div>
@@ -68,41 +69,47 @@ function trim_variety_prefix(string $why, string $varietyName): string
 
         <div class="control-group">
           <span class="control-label" id="kitchen-texture-label">Target Texture</span>
-          <div class="inline-controls" id="kitchen-texture-btns" role="group" aria-labelledby="kitchen-texture-label">
-            <button type="button" data-texture="Firm" aria-pressed="false" onclick="playClick(); setKitchenTexture('Firm')">Firm (Separate)</button>
+          <div class="inline-controls kitchen-texture-pills" id="kitchen-texture-btns" role="group" aria-labelledby="kitchen-texture-label">
+            <button type="button" data-texture="Firm" aria-pressed="false" onclick="playClick(); setKitchenTexture('Firm')">Firm</button>
             <button type="button" data-texture="Fluffy" class="btn-active" aria-pressed="true" onclick="playClick(); setKitchenTexture('Fluffy')">Fluffy</button>
-            <button type="button" data-texture="Soft" aria-pressed="false" onclick="playClick(); setKitchenTexture('Soft')">Soft (Moist)</button>
+            <button type="button" data-texture="Soft" aria-pressed="false" onclick="playClick(); setKitchenTexture('Soft')">Soft</button>
           </div>
         </div>
 
-        <div class="calc-summary-band" aria-live="polite" aria-atomic="true">
-          <div class="calc-metric-water">
-            <div class="calc-metric-label">WATER NEEDED</div>
-            <strong id="kitchen-res-water" class="calc-metric-val">2.5 cups (600 ml)</strong>
+        <div class="kitchen-result-block">
+          <div class="calc-summary-band" aria-live="polite" aria-atomic="true">
+            <div class="calc-metric-water">
+              <div class="calc-metric-label">WATER NEEDED</div>
+              <strong id="kitchen-res-water" class="calc-metric-val calc-metric-val-primary">2.5 cups (600 ml)</strong>
+            </div>
+            <div class="calc-metric-ratio">
+              <div class="calc-metric-label">STEAMED RATIO</div>
+              <strong id="kitchen-res-ratio" class="calc-metric-val">1 : 1.25</strong>
+            </div>
+            <div class="calc-metric-time">
+              <div class="calc-metric-label">EST. TIME</div>
+              <strong id="kitchen-res-time" class="calc-metric-val">18 mins</strong>
+            </div>
           </div>
-          <div class="calc-metric-ratio">
-            <div class="calc-metric-label">STEAMED RATIO</div>
-            <strong id="kitchen-res-ratio" class="calc-metric-val">1 : 1.25</strong>
-          </div>
-          <div class="calc-metric-time">
-            <div class="calc-metric-label">EST. TIME</div>
-            <strong id="kitchen-res-time" class="calc-metric-val">18 mins</strong>
-          </div>
+          <p id="kitchen-porridge-note" class="kitchen-ratio-note" hidden>
+            Steamed ratio &mdash; add extra broth or water while simmering for porridge.
+          </p>
         </div>
-        <p class="kitchen-ratio-note text-xs text-muted">
-          Steamed rice measure. For porridge dishes (Arroz Caldo, Champorado), add extra broth or water while simmering.
+
+        <p class="miller-tip-line">
+          <span class="miller-tip-prefix">Miller's Tip:</span>
+          <span id="kitchen-variety-tip"><?= h($PRODUCTS[0]['tip']) ?></span>
         </p>
 
-        <div class="miller-tip-band">
-          <strong>Miller's Tip: </strong>
-          <span id="kitchen-variety-tip"><?= h($PRODUCTS[0]['tip']) ?></span>
-        </div>
-
-        <div class="inline-controls kitchen-guide-actions">
-          <button type="button" class="btn-primary btn-pill" id="kitchen-start-cook-btn" onclick="startKitchenCooking()">Preview Cooking</button>
-          <button type="button" class="btn-pill" id="kitchen-skip-cook-btn" hidden onclick="playClick(); skipKitchenCooking()">Skip to Result</button>
-          <button type="button" class="btn-pill" id="kitchen-reset-btn" disabled onclick="playClick(); resetKitchenCooking()">Reset</button>
-          <span id="kitchen-timer-readout" class="kitchen-timer-readout" aria-live="polite"></span>
+        <div class="kitchen-guide-actions">
+          <div class="kitchen-action-primary">
+            <button type="button" class="btn-primary btn-pill" id="kitchen-start-cook-btn" onclick="startKitchenCooking()">Preview Cooking</button>
+            <button type="button" class="btn-pill kitchen-skip-btn" id="kitchen-skip-cook-btn" hidden onclick="playClick(); skipKitchenCooking()">Skip to Result</button>
+            <span id="kitchen-timer-readout" class="kitchen-timer-readout" aria-live="polite"></span>
+          </div>
+          <button type="button" id="kitchen-ask-butil-link" class="kitchen-butil-escape" onclick="playClick(); askButilFromKitchen()">
+            Stovetop or custom batch? <span>Ask Butil &rarr;</span>
+          </button>
         </div>
       </div>
 
@@ -140,7 +147,6 @@ function trim_variety_prefix(string $why, string $varietyName): string
         </div>
 
         <div class="pot-shop-bar">
-          <span class="pot-shop-label">Cooking with <strong id="kitchen-pot-variety-name"><?= h($PRODUCTS[0]['name']) ?></strong></span>
           <a id="kitchen-pot-shop-link" href="shop.php?variety=<?= rawurlencode($PRODUCTS[0]['id']) ?>" class="pot-shop-link">Shop This Grain <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
