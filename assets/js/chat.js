@@ -68,10 +68,36 @@
     const bubble = document.createElement("div");
     bubble.className = "chat-bubble " + (role === "user" ? "chat-bubble-user" : "chat-bubble-bot");
 
+    function appendLinkedText(parentEl, rawLine) {
+      const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/g;
+      let lastIdx = 0;
+      let match;
+      while ((match = pattern.exec(rawLine)) !== null) {
+        if (match.index > lastIdx) {
+          parentEl.appendChild(document.createTextNode(rawLine.slice(lastIdx, match.index)));
+        }
+        const link = document.createElement("a");
+        link.className = "chat-inline-link";
+        link.href = match[2] || match[3];
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = match[1] || match[3];
+        parentEl.appendChild(link);
+        lastIdx = pattern.lastIndex;
+      }
+      if (lastIdx < rawLine.length) {
+        parentEl.appendChild(document.createTextNode(rawLine.slice(lastIdx)));
+      }
+    }
+
     const lines = String(text || "").split(/\n+/);
     for (let i = 0; i < lines.length; i++) {
       const p = document.createElement("p");
-      p.textContent = lines[i];
+      if (role === "user") {
+        p.textContent = lines[i];
+      } else {
+        appendLinkedText(p, lines[i]);
+      }
       bubble.appendChild(p);
     }
 
@@ -96,16 +122,24 @@
       for (let i = 0; i < actions.length; i++) {
         const a = actions[i];
         if (!a || !a.href || !a.label) continue;
+        const isExternal = Boolean(a.external) || /^https?:\/\//i.test(a.href);
         const link = document.createElement("a");
-        link.className = "chat-action-link";
+        link.className = "chat-action-link" + (a.isYouTube ? " chat-action-youtube" : (isExternal ? " chat-action-external" : ""));
         link.href = a.href;
-        link.textContent = a.label;
-        link.addEventListener("click", function (ev) {
-          if (typeof global.navigateTo === "function") {
-            ev.preventDefault();
-            global.navigateTo(a.href);
-          }
-        });
+        if (isExternal) {
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          const prefix = a.isYouTube ? "▶ " : "";
+          link.textContent = prefix + a.label + " ↗";
+        } else {
+          link.textContent = a.label;
+          link.addEventListener("click", function (ev) {
+            if (typeof global.navigateTo === "function") {
+              ev.preventDefault();
+              global.navigateTo(a.href);
+            }
+          });
+        }
         actRow.appendChild(link);
       }
       if (actRow.childNodes.length > 0) {

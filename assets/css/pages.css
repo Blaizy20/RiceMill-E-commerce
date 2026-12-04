@@ -1149,7 +1149,7 @@
 .pot3d-stage {
   position: relative;
   width: 100%;
-  height: 100%;
+  height: 380px;
   min-height: 360px;
   cursor: grab;
   touch-action: pan-y;
@@ -1162,10 +1162,13 @@
 }
 
 .pot3d-stage-compact {
+  height: 295px;
   min-height: 290px;
 }
 
 .pot3d-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -1312,10 +1315,12 @@
 @media (max-width: 600px) {
   .pot-stage-frame,
   .pot3d-stage {
+    height: 310px;
     min-height: 310px;
   }
 
   .pot3d-stage-compact {
+    height: 265px;
     min-height: 265px;
   }
 
@@ -2352,10 +2357,23 @@
 
 .recipe-tab-panels {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .recipe-tab-panels > [role="tabpanel"] {
   grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  position: relative;
+  z-index: 2;
+}
+
+.recipe-tab-panels > [role="tabpanel"][hidden] {
+  align-self: start;
+  pointer-events: none;
+  z-index: 0;
+  max-height: 0;
+  overflow: hidden;
 }
 
 .recipe-tab-inner {
@@ -2369,6 +2387,116 @@
   border-radius: 14px;
   overflow: hidden;
   background: #14241D;
+}
+
+.recipe-yt-facade {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #14241D;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: center;
+}
+
+.recipe-yt-facade:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.recipe-yt-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.recipe-yt-facade:hover .recipe-yt-poster {
+  transform: scale(1.03);
+}
+
+.recipe-yt-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(16, 28, 22, 0.32) 0%, rgba(16, 28, 22, 0.66) 100%);
+  transition: background-color 220ms ease;
+}
+
+.recipe-yt-play-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1rem 1.5rem;
+  color: #FAF8F5;
+}
+
+.recipe-yt-play-circle {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: #FFFFFF;
+  border: 2.5px solid rgba(250, 248, 245, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 28px rgba(10, 20, 15, 0.45);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease;
+}
+
+.recipe-yt-facade:hover .recipe-yt-play-circle {
+  transform: scale(1.08);
+  background: #27624D;
+  border-color: var(--gold);
+}
+
+.recipe-yt-play-label {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+.recipe-yt-play-meta {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #E3ECE7;
+  background: rgba(20, 36, 29, 0.78);
+  border: 1px solid rgba(230, 224, 212, 0.22);
+  border-radius: 999px;
+  padding: 0.25rem 0.85rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.recipe-yt-ext-link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.recipe-yt-ext-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .recipe-video-el,
@@ -2774,5 +2902,24 @@
     border-radius: 999px;
     background: var(--gold);
     flex-shrink: 0;
+  }
+
+  .recipe-yt-play-center {
+    gap: 0.38rem;
+    padding: 0.55rem 0.75rem;
+  }
+
+  .recipe-yt-play-circle {
+    width: 48px;
+    height: 48px;
+  }
+
+  .recipe-yt-play-label {
+    font-size: 0.86rem;
+  }
+
+  .recipe-yt-play-meta {
+    font-size: 0.72rem;
+    padding: 0.18rem 0.65rem;
   }
 }

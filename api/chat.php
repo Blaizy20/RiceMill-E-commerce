@@ -18,7 +18,7 @@ if (!is_array($payload)) {
     $payload = $_POST;
 }
 
-const CHAT_PERSONA_VERSION = 'butil-v1';
+const CHAT_PERSONA_VERSION = 'butil-v2';
 
 if (($_SESSION['chat_persona_version'] ?? '') !== CHAT_PERSONA_VERSION) {
     unset($_SESSION['chat_interaction_id'], $_SESSION['chat_history']);
@@ -106,6 +106,7 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     $lines[] = 'You are Butil, the friendly rice-grain mascot and mill guide of ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan, Philippines.';
     $lines[] = 'Style rules: Speak like a warm, upbeat, knowledgeable Filipino rice-mill mascot who knows every grain from paddy to pot. Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
     $lines[] = 'Culinary freedom: Feel free to suggest a wide range of Filipino and Asian dishes, cooking techniques, storage tips, and meal pairings for any rice variety — do not limit dish ideas to only the single "Best for" highlight in the catalog. Respect exclusions (e.g. if they say "excluding sinangag", do not suggest sinangag).';
+    $lines[] = 'Live web & YouTube search: You have Google Search grounding enabled. When visitors ask for YouTube tutorials, cooking videos, or external recipes (e.g. Bangsilog, Adobo, Sinigang, or any dish), search the web using Google Search to find real YouTube tutorial videos or trusted Filipino recipe guides, briefly name the dish/video, and rely on the grounded source links returned with your reply. Never say you cannot browse the web or share YouTube links.';
     $lines[] = 'Catalog accuracy: When quoting Jhosz Rice Mill varieties, prices, stock, ratios, or location, use only the verified catalog facts below. Never invent store phone numbers or delivery fees.';
     $lines[] = 'Strict sack weights & bulk discounts: Jhosz Rice Mill strictly sells 25 kg (standard sack) and 50 kg (full cavan, 10% bulk discount) sacks ONLY. Any other weight (such as 1 kg, 5 kg, or 10 kg) is not offered. If a visitor asks for another weight, politely state that only 25 kg and 50 kg sacks are available. 1 rice cup = ' . CUP_ML . ' ml.';
     $lines[] = 'Website pages visitors can use: Home (index.php - 8-stage Journey of a Grain), Rice Kitchen (kitchen.php - water ratio calculator & dish pairing), Shop (shop.php - buy 25 kg and 50 kg sacks).';
@@ -164,8 +165,8 @@ function http_post_json(string $url, array $body, array $headers): array
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $jsonBody,
                 CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT => 15,
-                CURLOPT_CONNECTTIMEOUT => 6,
+                CURLOPT_TIMEOUT => 24,
+                CURLOPT_CONNECTTIMEOUT => 8,
                 CURLOPT_HTTPHEADER => $headers,
             ]);
             $responseRaw = curl_exec($ch);
@@ -178,7 +179,7 @@ function http_post_json(string $url, array $body, array $headers): array
                 'method' => 'POST',
                 'header' => implode("\r\n", $headers) . "\r\n",
                 'content' => $jsonBody,
-                'timeout' => 15,
+                'timeout' => 24,
                 'ignore_errors' => true,
             ],
         ]);
@@ -194,18 +195,102 @@ function http_post_json(string $url, array $body, array $headers): array
     ];
 }
 
-function call_gemini_interactions(string $apiKey, string $model, string $systemInstruction, string $message, ?string $prevId): array
+function normalize_web_sources(array $rawSources, bool $preferYouTube = false): array
 {
-    $endpoint = 'https://generativelanguage.googleapis.com/v1/interactions';
+    $seen = [];
+    $clean = [];
+    foreach ($rawSources as $src) {
+        $url = trim((string) ($src['href'] ?? ''));
+        if ($url === '' || !preg_match('#^https?://#i', $url)) {
+            continue;
+        }
+        if (isset($seen[$url])) {
+            continue;
+        }
+        $seen[$url] = true;
+
+        $title = trim((string) ($src['label'] ?? ''));
+        $isYouTube = (bool) preg_match('#youtube\.com|youtu\.be#i', $url)
+            || (bool) preg_match('/youtube/i', $title);
+        if ($title === '') {
+            $host = parse_url($url, PHP_URL_HOST) ?: 'Source';
+            $title = preg_replace('/^www\./i', '', (string) $host);
+        }
+        if (strlen($title) > 46) {
+            $title = rtrim(substr($title, 0, 43)) . '...';
+        }
+
+        $clean[] = [
+            'label' => $title,
+            'href' => $url,
+            'external' => true,
+            'isYouTube' => $isYouTube,
+        ];
+    }
+
+    if ($preferYouTube && count($clean) > 1) {
+        usort($clean, static fn(array $a, array $b): int => ((int) $b['isYouTube']) <=> ((int) $a['isYouTube']));
+    }
+
+    return array_slice($clean, 0, 3);
+}
+
+function build_youtube_search_fallback(string $message, array $history): ?array
+{
+    $lower = strtolower($message);
+    if (!preg_match('/youtube|video|tutorial|watch|clip|panoorin/', $lower)) {
+        return null;
+    }
+
+    $topic = $message;
+    // Strip filler words to build a clean YouTube recipe search query
+    $cleaned = preg_replace(
+        '/\b(is there|a|an|the|any|youtube|video|link|links|i can|can i|watch|for|tutorial|please|sounds nice|good|great|about|show me|give me|find me|how to|cook|make|recipe|recipes)\b/i',
+        ' ',
+        $topic
+    );
+    $cleaned = trim((string) preg_replace('/[^a-zA-Z0-9\s\-]+/', ' ', (string) $cleaned));
+    $cleaned = trim((string) preg_replace('/\s+/', ' ', $cleaned));
+
+    // If user only said "send a youtube link", borrow the last dish/topic from recent chat history
+    if ($cleaned === '' && !empty($history)) {
+        foreach (array_reverse($history) as $turn) {
+            $t = (string) ($turn['text'] ?? '');
+            if (preg_match('/\b(bangsilog|tapsilog|tosilog|longsilog|sinangag|arroz caldo|biko|champorado|adobo|sinigang|kare-kare|tinola|sisig|pilaf|veggie rice bowl|lugaw|goto|bistek|inasal|caldereta|paella|java rice)\b/i', $t, $m)) {
+                $cleaned = $m[1];
+                break;
+            }
+        }
+    }
+
+    if ($cleaned === '') {
+        $cleaned = 'Filipino rice dish';
+    }
+
+    $query = $cleaned . ' Filipino recipe tutorial';
+    return [
+        'label' => 'Search YouTube: ' . ucwords(strtolower(substr($cleaned, 0, 28))),
+        'href' => 'https://www.youtube.com/results?search_query=' . rawurlencode($query),
+        'external' => true,
+        'isYouTube' => true,
+    ];
+}
+
+function call_gemini_interactions(string $apiKey, string $model, string $systemInstruction, string $message, ?string $prevId, bool $enableSearch = true): array
+{
+    $endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
     $body = [
         'model' => $model,
         'system_instruction' => $systemInstruction,
         'input' => $message,
         'generation_config' => [
-            'max_output_tokens' => 400,
+            'max_output_tokens' => 600,
             'temperature' => 0.7,
         ],
     ];
+    if ($enableSearch) {
+        $body['tools'] = [['type' => 'google_search']];
+    }
     if ($prevId !== null && $prevId !== '') {
         $body['previous_interaction_id'] = $prevId;
     }
@@ -213,9 +298,13 @@ function call_gemini_interactions(string $apiKey, string $model, string $systemI
     $res = http_post_json($endpoint, $body, [
         'Content-Type: application/json',
         'x-goog-api-key: ' . $apiKey,
+        'Api-Revision: 2026-05-20',
     ]);
 
     if ($res['status'] < 200 || $res['status'] >= 300 || $res['body'] === '') {
+        if ($enableSearch && in_array($res['status'], [400, 403], true)) {
+            return call_gemini_interactions($apiKey, $model, $systemInstruction, $message, $prevId, false);
+        }
         return ['ok' => false, 'status' => $res['status']];
     }
 
@@ -225,12 +314,23 @@ function call_gemini_interactions(string $apiKey, string $model, string $systemI
     }
 
     $textParts = [];
+    $rawSources = [];
     if (isset($decoded['steps']) && is_array($decoded['steps'])) {
         foreach ($decoded['steps'] as $step) {
             if (($step['type'] ?? '') === 'model_output' && isset($step['content']) && is_array($step['content'])) {
                 foreach ($step['content'] as $part) {
                     if (($part['type'] ?? '') === 'text' && isset($part['text']) && is_string($part['text'])) {
                         $textParts[] = $part['text'];
+                        if (isset($part['annotations']) && is_array($part['annotations'])) {
+                            foreach ($part['annotations'] as $ann) {
+                                if (($ann['type'] ?? '') === 'url_citation' && !empty($ann['url'])) {
+                                    $rawSources[] = [
+                                        'label' => (string) ($ann['title'] ?? ''),
+                                        'href' => (string) $ann['url'],
+                                    ];
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -253,11 +353,12 @@ function call_gemini_interactions(string $apiKey, string $model, string $systemI
         'ok' => true,
         'status' => $res['status'],
         'text' => $replyText,
+        'sources' => $rawSources,
         'id' => isset($decoded['id']) && is_string($decoded['id']) ? $decoded['id'] : null,
     ];
 }
 
-function call_gemini_generate_content(string $apiKey, string $model, string $systemInstruction, array $history, string $message): array
+function call_gemini_generate_content(string $apiKey, string $model, string $systemInstruction, array $history, string $message, bool $enableSearch = true): array
 {
     $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent';
     $contents = [];
@@ -281,10 +382,13 @@ function call_gemini_generate_content(string $apiKey, string $model, string $sys
         ],
         'contents' => $contents,
         'generationConfig' => [
-            'maxOutputTokens' => 400,
+            'maxOutputTokens' => 600,
             'temperature' => 0.7,
         ],
     ];
+    if ($enableSearch) {
+        $body['tools'] = [['google_search' => new stdClass()]];
+    }
 
     $res = http_post_json($endpoint, $body, [
         'Content-Type: application/json',
@@ -292,11 +396,15 @@ function call_gemini_generate_content(string $apiKey, string $model, string $sys
     ]);
 
     if ($res['status'] < 200 || $res['status'] >= 300 || $res['body'] === '') {
+        if ($enableSearch && in_array($res['status'], [400, 403], true)) {
+            return call_gemini_generate_content($apiKey, $model, $systemInstruction, $history, $message, false);
+        }
         return ['ok' => false, 'status' => $res['status']];
     }
 
     $decoded = json_decode($res['body'], true);
-    $parts = $decoded['candidates'][0]['content']['parts'] ?? [];
+    $candidate = $decoded['candidates'][0] ?? [];
+    $parts = $candidate['content']['parts'] ?? [];
     $textParts = [];
     if (is_array($parts)) {
         foreach ($parts as $part) {
@@ -305,12 +413,32 @@ function call_gemini_generate_content(string $apiKey, string $model, string $sys
             }
         }
     }
+
+    $rawSources = [];
+    $chunks = $candidate['groundingMetadata']['groundingChunks'] ?? [];
+    if (is_array($chunks)) {
+        foreach ($chunks as $chunk) {
+            $web = $chunk['web'] ?? null;
+            if (is_array($web) && !empty($web['uri'])) {
+                $rawSources[] = [
+                    'label' => (string) ($web['title'] ?? ''),
+                    'href' => (string) $web['uri'],
+                ];
+            }
+        }
+    }
+
     $replyText = trim(implode("\n\n", $textParts));
     if ($replyText === '') {
         return ['ok' => false, 'status' => $res['status']];
     }
 
-    return ['ok' => true, 'status' => $res['status'], 'text' => $replyText];
+    return [
+        'ok' => true,
+        'status' => $res['status'],
+        'text' => $replyText,
+        'sources' => $rawSources,
+    ];
 }
 
 function detect_mentioned_products(string $lower, array $products): array
@@ -528,6 +656,7 @@ $matchedProducts = detect_mentioned_products(strtolower($message), $PRODUCTS);
 $suggestedActions = build_suggested_actions(strtolower($message), $matchedProducts);
 
 $replyText = '';
+$rawWebSources = [];
 $mode = 'catalog';
 $reason = $apiKey === '' ? 'no_api_key' : '';
 $history = isset($_SESSION['chat_history']) && is_array($_SESSION['chat_history']) ? $_SESSION['chat_history'] : [];
@@ -538,20 +667,21 @@ if ($apiKey !== '') {
         ? $_SESSION['chat_interaction_id']
         : null;
 
-    // 1. Try modern v1 Interactions API first
+    // 1. Try modern v1beta Interactions API with Google Search grounding first
     $interactionModels = $configuredModel !== '' ? [$configuredModel] : ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
     $lastHttpStatus = 0;
 
     foreach ($interactionModels as $mName) {
-        $aiResult = call_gemini_interactions($apiKey, $mName, $systemInstruction, $message, $prevId);
+        $aiResult = call_gemini_interactions($apiKey, $mName, $systemInstruction, $message, $prevId, true);
         if (!$aiResult['ok'] && $prevId !== null) {
             unset($_SESSION['chat_interaction_id']);
             $prevId = null;
-            $aiResult = call_gemini_interactions($apiKey, $mName, $systemInstruction, $message, null);
+            $aiResult = call_gemini_interactions($apiKey, $mName, $systemInstruction, $message, null, true);
         }
         $lastHttpStatus = (int) ($aiResult['status'] ?? 0);
         if ($aiResult['ok']) {
             $replyText = $aiResult['text'];
+            $rawWebSources = $aiResult['sources'] ?? [];
             if (!empty($aiResult['id'])) {
                 $_SESSION['chat_interaction_id'] = $aiResult['id'];
             }
@@ -561,16 +691,17 @@ if ($apiKey !== '') {
         }
     }
 
-    // 2. Compatibility fallback for public AI Studio free-tier keys if v1/interactions returns 404/400
+    // 2. Compatibility fallback for public AI Studio keys with Google Search grounding enabled
     if ($replyText === '') {
         $compatModels = $configuredModel !== ''
-            ? [$configuredModel, 'gemini-2.5-flash-lite', 'gemini-2.5-flash']
-            : ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+            ? [$configuredModel, 'gemini-2.5-flash', 'gemini-2.5-flash-lite']
+            : ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
         foreach (array_unique($compatModels) as $mName) {
-            $genRes = call_gemini_generate_content($apiKey, $mName, $systemInstruction, $history, $message);
+            $genRes = call_gemini_generate_content($apiKey, $mName, $systemInstruction, $history, $message, true);
             $lastHttpStatus = (int) ($genRes['status'] ?? 0);
             if ($genRes['ok']) {
                 $replyText = $genRes['text'];
+                $rawWebSources = $genRes['sources'] ?? [];
                 $mode = 'gemini';
                 $reason = 'generateContent:' . $mName;
                 break;
@@ -591,6 +722,29 @@ if ($replyText === '') {
     }
 }
 
+$askedForVideo = (bool) preg_match('/youtube|video|tutorial|watch|clip|panoorin/i', $message);
+$webSources = normalize_web_sources($rawWebSources, $askedForVideo);
+
+// If visitor explicitly asked for a YouTube tutorial and no direct YouTube link was returned, add a 1-click YouTube search link
+if ($askedForVideo) {
+    $hasYouTube = false;
+    foreach ($webSources as $ws) {
+        if (!empty($ws['isYouTube'])) {
+            $hasYouTube = true;
+            break;
+        }
+    }
+    if (!$hasYouTube) {
+        $ytFallback = build_youtube_search_fallback($message, $history);
+        if ($ytFallback !== null) {
+            array_unshift($webSources, $ytFallback);
+            $webSources = array_slice($webSources, 0, 3);
+        }
+    }
+}
+
+$combinedActions = array_merge($webSources, $suggestedActions);
+
 $history[] = ['role' => 'user', 'text' => $message];
 $history[] = ['role' => 'model', 'text' => $replyText];
 $_SESSION['chat_history'] = array_slice($history, -12);
@@ -598,7 +752,8 @@ $_SESSION['chat_history'] = array_slice($history, -12);
 echo json_encode([
     'ok' => true,
     'reply' => $replyText,
-    'actions' => $suggestedActions,
+    'actions' => $combinedActions,
+    'sources' => $webSources,
     'mode' => $mode,
     'reason' => $reason,
 ]);

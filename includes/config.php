@@ -346,12 +346,51 @@ foreach ($PRODUCTS as $idx => $p) {
 }
 unset($p);
 
+$RECIPE_YOUTUBE_MAP = [
+    'sinangag' => [
+        'youtubeId' => 't9pvEt0KHNE',
+        'title' => 'Filipino-Style Garlic Fried Rice (Sinangag)',
+        'channel' => "Jinwoo's Kitchen",
+    ],
+    'arroz_caldo' => [
+        'youtubeId' => '7lka80ZAays',
+        'title' => 'Chicken Arroz Caldo',
+        'channel' => 'Panlasang Pinoy',
+    ],
+    'biko' => [
+        'youtubeId' => 'HMzxlWaITZ0',
+        'title' => 'Classic Filipino Biko with Latik',
+        'channel' => 'Mengay TV',
+    ],
+    'veggie_bowl' => [
+        'youtubeId' => 'ZuD-kDgHrfA',
+        'title' => 'Flavorful Veggie Rice Bowl',
+        'channel' => 'Food with Chetna',
+    ],
+    'garlic_pilaf' => [
+        'youtubeId' => 'aQ8PznwhQK4',
+        'title' => 'Garlic Herb Rice Pilaf',
+        'channel' => 'Body and Soul',
+    ],
+    'champorado' => [
+        'youtubeId' => '7jXv9YZ8pPA',
+        'title' => 'Classic Tablea Champorado',
+        'channel' => 'Panlasang Pinoy',
+    ],
+];
+
 foreach ($DISHES as $dKey => $dVal) {
     $dishPoster = $MEDIA_FILES['dish-' . $dKey] ?? asset_url('assets/img/dishes/' . $dKey . '.jpg');
+    $ytMeta = $RECIPE_YOUTUBE_MAP[$dKey] ?? ['youtubeId' => '', 'title' => $dVal['name'], 'channel' => 'YouTube'];
     $DISHES[$dKey]['photo'] = $dishPoster;
     $DISHES[$dKey]['recipeVideo'] = [
-        'type' => 'video', // Set to 'youtube' and populate 'youtubeId' to embed a YouTube cooking video per variety
-        'youtubeId' => '',
+        'type' => $ytMeta['youtubeId'] !== '' ? 'youtube' : 'video',
+        'youtubeId' => $ytMeta['youtubeId'],
+        'title' => $ytMeta['title'],
+        'channel' => $ytMeta['channel'],
+        'watchUrl' => $ytMeta['youtubeId'] !== ''
+            ? ('https://www.youtube.com/watch?v=' . $ytMeta['youtubeId'])
+            : ('https://www.youtube.com/results?search_query=' . rawurlencode($dVal['name'] . ' Filipino recipe tutorial')),
         'src' => asset_url('media/journey-clips/stage-7.mp4'),
         'poster' => $dishPoster,
     ];

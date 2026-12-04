@@ -379,19 +379,21 @@
         '<div class="player-frame">' +
           '<div class="player-titlebar">' +
             '<strong>' + dish.name + ' &middot; ' + dish.varietyName + '</strong>' +
-            '<span>Voice-Guided 5-Step Walkthrough</span>' +
+            '<span>Guided 5-Step Audio Walkthrough</span>' +
           '</div>' +
           '<div class="player-aspect player-photo-stage">' +
             '<img class="player-stage-photo step-crop-0" src="' + dishPhoto + '" alt="' + dish.name + ' prepared with ' + dish.varietyName + '" loading="eager" decoding="async">' +
             '<div class="player-stage-scrim" aria-hidden="true"></div>' +
             '<div class="player-stage-top">' +
-              '<span class="player-step-pill">Step 1 of ' + steps.length + ' &middot; ' + steps[0].title + '</span>' +
+              '<span class="player-step-pill"><span class="player-live-dot" aria-hidden="true"></span><span class="player-step-pill-text">Step 1 of ' + steps.length + ' &middot; ' + steps[0].title + '</span></span>' +
               '<span class="video-duration-badge player-dur-inline">' + global.formatSeconds(totalSeconds) + '</span>' +
             '</div>' +
             '<div class="player-subtitles" aria-live="polite"></div>' +
           '</div>' +
           '<div class="player-controls">' +
-            '<button type="button" class="btn-primary clip-play-btn">Play</button>' +
+            '<button type="button" class="btn-primary clip-play-btn">Play Steps</button>' +
+            '<button type="button" class="clip-prev-btn" aria-label="Previous step">&larr;</button>' +
+            '<button type="button" class="clip-next-btn" aria-label="Next step">&rarr;</button>' +
             '<button type="button" class="clip-restart-btn">Restart</button>' +
             '<div class="clip-progress-bar" role="slider" tabindex="0" aria-label="Seek recipe step" aria-valuemin="0" aria-valuemax="' + totalSeconds + '" aria-valuenow="0" aria-valuetext="0:00 of ' + global.formatSeconds(totalSeconds) + '">' +
               '<div class="clip-progress-rail"><div class="clip-progress-fill"></div></div>' +
@@ -404,10 +406,13 @@
         modalFooterHTML +
       '</div>';
 
+    const playerFrame = containerElement.querySelector(".player-frame");
     const stagePhoto = containerElement.querySelector(".player-stage-photo");
-    const stepPill = containerElement.querySelector(".player-step-pill");
+    const stepPillText = containerElement.querySelector(".player-step-pill-text");
     const subtitleBox = containerElement.querySelector(".player-subtitles");
     const playBtn = containerElement.querySelector(".clip-play-btn");
+    const prevBtn = containerElement.querySelector(".clip-prev-btn");
+    const nextBtn = containerElement.querySelector(".clip-next-btn");
     const restartBtn = containerElement.querySelector(".clip-restart-btn");
     const progressBar = containerElement.querySelector(".clip-progress-bar");
     const progressFill = containerElement.querySelector(".clip-progress-fill");
@@ -429,6 +434,10 @@
       state.currentStepIdx = idx;
       const stepObj = steps[idx];
 
+      if (playerFrame) {
+        playerFrame.classList.toggle("is-playing", state.playing);
+      }
+
       if (stepChanged && stagePhoto) {
         for (let c = 0; c < stageCropClasses.length; c++) {
           stagePhoto.classList.remove(stageCropClasses[c]);
@@ -436,10 +445,12 @@
         stagePhoto.classList.add(stageCropClasses[idx % stageCropClasses.length]);
       }
 
-      if (stepPill) {
-        stepPill.textContent = state.finished
+      if (stepPillText) {
+        const stepEnd = stepStartTimes[idx] + stepObj.seconds;
+        const stepRemain = Math.max(0, Math.ceil(stepEnd - state.elapsed));
+        stepPillText.textContent = state.finished
           ? "Complete · Ready to Serve"
-          : "Step " + (idx + 1) + " of " + steps.length + " · " + stepObj.title;
+          : (state.playing ? "Playing · " : "") + "Step " + (idx + 1) + " of " + steps.length + " · " + stepObj.title + (state.playing ? " (" + stepRemain + "s)" : "");
       }
 
       const nextSubKey = state.finished ? "done" : ("step-" + idx);
@@ -452,7 +463,9 @@
         }
       }
 
-      playBtn.textContent = state.finished ? "Replay" : (state.playing ? "Pause" : "Play");
+      playBtn.textContent = state.finished ? "Replay" : (state.playing ? "Pause" : "Play Steps");
+      if (prevBtn) prevBtn.disabled = idx <= 0;
+      if (nextBtn) nextBtn.disabled = idx >= steps.length - 1;
 
       const pct = global.clamp((state.elapsed / totalSeconds) * 100, 0, 100);
       progressFill.style.width = pct.toFixed(1) + "%";
@@ -525,6 +538,20 @@
       }
     };
 
+    if (prevBtn) {
+      prevBtn.onclick = function () {
+        global.playClick();
+        seekToStep(state.currentStepIdx - 1);
+      };
+    }
+
+    if (nextBtn) {
+      nextBtn.onclick = function () {
+        global.playClick();
+        seekToStep(state.currentStepIdx + 1);
+      };
+    }
+
     restartBtn.onclick = function () {
       global.playClick();
       state.elapsed = 0;
@@ -549,9 +576,10 @@
       voiceBtn.setAttribute("aria-pressed", state.autoVoice ? "true" : "false");
       if (!state.autoVoice) {
         global.cancelSpeech();
-      } else if (state.playing) {
-        state.lastSpokenStep = -1;
-        updateUI(false);
+      } else {
+        const curStep = steps[state.currentStepIdx];
+        state.lastSpokenStep = state.currentStepIdx;
+        if (curStep) global.speakText(curStep.title + ". " + curStep.text);
       }
     };
 

@@ -198,7 +198,38 @@
     }
   }
 
-  /* 3. UNIFIED MULTIMEDIA RECIPE THEATER TABS */
+  /* 3. UNIFIED MULTIMEDIA RECIPE THEATER TABS + YOUTUBE CLICK-TO-PLAY PLAYER */
+  let savedFacadeHTML = "";
+
+  function loadRecipeYouTubePlayer() {
+    const stage = document.getElementById("prod-recipe-video-stage");
+    if (!stage) return;
+    const ytId = stage.getAttribute("data-youtube-id") || "";
+    const title = stage.getAttribute("data-video-title") || "Recipe tutorial video";
+    if (!ytId) return;
+
+    if (!savedFacadeHTML) {
+      savedFacadeHTML = stage.innerHTML;
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.className = "recipe-video-embed";
+    iframe.src = "https://www.youtube.com/embed/" + encodeURIComponent(ytId) + "?autoplay=1&rel=0&modestbranding=1";
+    iframe.title = title;
+    iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    stage.replaceChildren(iframe);
+  }
+
+  function resetRecipeYouTubePlayer() {
+    const stage = document.getElementById("prod-recipe-video-stage");
+    if (!stage || !savedFacadeHTML) return;
+    if (stage.querySelector("iframe")) {
+      stage.innerHTML = savedFacadeHTML;
+    }
+  }
+
   function selectRecipeTab(tabKey) {
     activeRecipeTab = tabKey === "steps" ? "steps" : "video";
     const tabVideo = document.getElementById("tab-recipe-video");
@@ -233,6 +264,7 @@
       }
       if (typeof global.cancelSpeech === "function") global.cancelSpeech();
     } else {
+      resetRecipeYouTubePlayer();
       if (recipeVidEl && !recipeVidEl.paused) {
         try { recipeVidEl.pause(); } catch (e) {}
       }
@@ -424,6 +456,7 @@
     activeProductSizeKg = 25;
     activeMediaMode = "video";
     activeRecipeTab = "video";
+    savedFacadeHTML = "";
     prodMiniCups = 2;
     prodMiniTexture = "Fluffy";
 
@@ -441,6 +474,7 @@
   }
 
   function unmountProduct() {
+    resetRecipeYouTubePlayer();
     const clip = document.getElementById("prod-cook-clip-container");
     if (clip && typeof global.clearCookClipTimer === "function") {
       global.clearCookClipTimer(clip);
@@ -468,6 +502,7 @@
   global.addCurrentProductToCart = addCurrentProductToCart;
   global.scrollToCookingGuide = scrollToCookingGuide;
   global.selectRecipeTab = selectRecipeTab;
+  global.loadRecipeYouTubePlayer = loadRecipeYouTubePlayer;
   global.askButilFromProduct = askButilFromProduct;
   global.changeProdMiniCups = changeProdMiniCups;
   global.setProdMiniTexture = setProdMiniTexture;

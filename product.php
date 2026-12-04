@@ -193,15 +193,37 @@ require_once __DIR__ . '/includes/header.php';
     <div class="recipe-tab-panels">
       <div id="panel-recipe-video" role="tabpanel" aria-labelledby="tab-recipe-video">
         <div class="recipe-tab-inner">
-          <div class="recipe-video-stage" id="prod-recipe-video-stage">
+          <div
+            class="recipe-video-stage"
+            id="prod-recipe-video-stage"
+            data-youtube-id="<?= h((string) ($recipeVideo['youtubeId'] ?? '')) ?>"
+            data-video-title="<?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?>"
+            data-video-src="<?= h((string) ($recipeVideo['src'] ?? '')) ?>"
+            data-video-poster="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>">
             <?php if (($recipeVideo['type'] ?? '') === 'youtube' && !empty($recipeVideo['youtubeId'])): ?>
-              <iframe
-                class="recipe-video-embed"
-                src="https://www.youtube-nocookie.com/embed/<?= rawurlencode((string) $recipeVideo['youtubeId']) ?>"
-                title="How to cook <?= h($dish['name']) ?> with <?= h($product['name']) ?>"
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen></iframe>
+              <button
+                type="button"
+                class="recipe-yt-facade"
+                id="prod-recipe-yt-facade"
+                aria-label="Play <?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> YouTube tutorial"
+                onclick="playClick(); loadRecipeYouTubePlayer()">
+                <img
+                  src="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>"
+                  alt="<?= h($dish['name']) ?> recipe video preview"
+                  class="recipe-yt-poster"
+                  loading="eager"
+                  decoding="async">
+                <span class="recipe-yt-scrim" aria-hidden="true"></span>
+                <span class="recipe-yt-play-center">
+                  <span class="recipe-yt-play-circle" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <polygon points="8,5 20,12 8,19" fill="currentColor"/>
+                    </svg>
+                  </span>
+                  <span class="recipe-yt-play-label">Play Recipe Tutorial</span>
+                  <span class="recipe-yt-play-meta"><?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> &middot; <?= h((string) ($recipeVideo['channel'] ?? 'YouTube')) ?></span>
+                </span>
+              </button>
             <?php else: ?>
               <video
                 id="prod-recipe-video-el"
@@ -218,7 +240,15 @@ require_once __DIR__ . '/includes/header.php';
 
           <div class="recipe-video-footer">
             <span class="text-muted text-sm">
-              Paired with <strong><?= h($product['name']) ?></strong> &middot; <?= count($dish['steps']) ?> chef-tested preparation steps
+              Paired with <strong><?= h($product['name']) ?></strong>
+              <?php if (!empty($recipeVideo['watchUrl'])): ?>
+                &middot;
+                <a
+                  href="<?= h((string) $recipeVideo['watchUrl']) ?>"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="recipe-yt-ext-link">Open on YouTube <span aria-hidden="true">&#8599;</span></a>
+              <?php endif; ?>
             </span>
             <button type="button" class="recipe-switch-link" onclick="playClick(); selectRecipeTab('steps')">
               Prefer voice-guided steps? Switch to Guided Steps <span aria-hidden="true">&rarr;</span>
