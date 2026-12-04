@@ -8,6 +8,24 @@
     return (global.RICEMILL_DATA && global.RICEMILL_DATA.products) || [];
   }
 
+  function setPotStageState(label, stateKey, progressPct) {
+    const statusEl = document.getElementById("kitchen-pot-status");
+    const barEl = document.getElementById("kitchen-pot-progressbar");
+    const fillEl = document.getElementById("kitchen-pot-progress-fill");
+    const clamped = global.clamp(Number(progressPct) || 0, 0, 100);
+
+    if (statusEl) {
+      statusEl.textContent = label;
+      statusEl.setAttribute("data-state", stateKey);
+    }
+    if (fillEl) {
+      fillEl.style.width = clamped + "%";
+    }
+    if (barEl) {
+      barEl.setAttribute("aria-valuenow", String(Math.round(clamped)));
+    }
+  }
+
   function changeKitchenCups(delta) {
     kitchenCups = global.clamp(kitchenCups + delta, 1, 10);
     const display = document.getElementById("kitchen-cups-display");
@@ -21,7 +39,9 @@
     kitchenTexture = tex;
     const btns = document.querySelectorAll("#kitchen-texture-btns button");
     for (let i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("btn-active", btns[i].textContent === tex);
+      const isSelected = btns[i].textContent === tex;
+      btns[i].classList.toggle("btn-active", isSelected);
+      btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
     }
     updateKitchenCalc();
   }
@@ -37,11 +57,15 @@
     const waterEl = document.getElementById("kitchen-res-water");
     const timeEl = document.getElementById("kitchen-res-time");
     const tipEl = document.getElementById("kitchen-variety-tip");
+    const potNameEl = document.getElementById("kitchen-pot-variety-name");
+    const potLinkEl = document.getElementById("kitchen-pot-shop-link");
 
     if (ratioEl) ratioEl.textContent = "1 : " + calc.ratio;
     if (waterEl) waterEl.textContent = calc.waterCups + " cups (" + calc.waterMl + " ml)";
     if (timeEl) timeEl.textContent = calc.minutes + " mins";
     if (tipEl && prod) tipEl.textContent = prod.tip;
+    if (potNameEl && prod) potNameEl.textContent = prod.name;
+    if (potLinkEl && prod) potLinkEl.href = "shop.php?variety=" + encodeURIComponent(prod.id);
 
     global.renderPotSVG(document.getElementById("kitchen-pot-holder"), calc, kitchenCups, false);
   }
@@ -69,18 +93,26 @@
     if (resultCard) resultCard.style.display = "none";
     global.renderPotSVG(potHolder, calc, kitchenCups, true);
 
-    let remaining = 6;
-    if (timerReadout) timerReadout.textContent = "Simulating boil: " + remaining + "s remaining...";
+    const totalSec = 6;
+    let remaining = totalSec;
+    setPotStageState("Simmering...", "simmering", 12);
+    if (timerReadout) timerReadout.textContent = "Simmering: " + remaining + "s left";
     global.playBubble();
 
     kitchenCookInterval = setInterval(function () {
       remaining -= 1;
+      const elapsed = totalSec - remaining;
+      const pct = Math.round((elapsed / totalSec) * 100);
+
       if (remaining > 0) {
-        if (timerReadout) timerReadout.textContent = "Simulating boil: " + remaining + "s remaining...";
+        const isSteaming = remaining <= 3;
+        setPotStageState(isSteaming ? "Steaming..." : "Simmering...", isSteaming ? "steaming" : "simmering", pct);
+        if (timerReadout) timerReadout.textContent = (isSteaming ? "Steaming: " : "Simmering: ") + remaining + "s left";
         global.playBubble();
       } else {
         clearKitchenTimers();
-        if (timerReadout) timerReadout.textContent = "Done!";
+        setPotStageState("Cooked!", "cooked", 100);
+        if (timerReadout) timerReadout.textContent = "Cooked!";
         global.renderPotSVG(potHolder, calc, kitchenCups, false);
 
         const texNotes = {
@@ -107,13 +139,16 @@
     const resultCard = document.getElementById("kitchen-cook-result");
     if (timerReadout) timerReadout.textContent = "";
     if (resultCard) resultCard.style.display = "none";
+    setPotStageState("Ready", "ready", 0);
     updateKitchenCalc();
   }
 
   function filterKitchenDishes(filterId) {
     const btns = document.querySelectorAll("#kitchen-filter-bar button");
     for (let i = 0; i < btns.length; i++) {
-      btns[i].classList.toggle("btn-active", btns[i].getAttribute("data-filter") === filterId);
+      const isSelected = btns[i].getAttribute("data-filter") === filterId;
+      btns[i].classList.toggle("btn-active", isSelected);
+      btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
     }
 
     const cards = document.querySelectorAll("#kitchen-dishes-grid .dish-card");
@@ -150,6 +185,7 @@
     kitchenCups = 2;
     kitchenTexture = "Fluffy";
     clearKitchenTimers();
+    setPotStageState("Ready", "ready", 0);
     hydrateDishVisuals();
     updateKitchenCalc();
   }

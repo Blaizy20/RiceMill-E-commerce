@@ -75,6 +75,23 @@
         mountShopCardVisuals(products[i], i);
       }
     }
+
+    // If routed from Rice Kitchen with ?variety=<id>, smoothly focus that grain card
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const targetVariety = params.get("variety");
+      if (targetVariety) {
+        const targetCard = document.getElementById("shop-card-" + targetVariety);
+        if (targetCard) {
+          const idx = products.findIndex(function (p) { return p.id === targetVariety; });
+          if (idx !== -1) mountShopCardVisuals(products[idx], idx);
+          targetCard.classList.add("shop-card-focused");
+          setTimeout(function () {
+            targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 120);
+        }
+      }
+    } catch (e) {}
   }
 
   function selectShopSize(productId, sizeKg) {

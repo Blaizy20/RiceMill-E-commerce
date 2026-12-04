@@ -420,119 +420,102 @@
   function buildDishSVG(options) {
     const id = nextUid("dish");
     const dishId = options.dishId || "sinangag";
+    const studioBg =
+      '<defs>' +
+        '<radialGradient id="' + id + '-bg" cx="50%" cy="46%" r="68%">' +
+          '<stop offset="0%" stop-color="#FAF7F0"/><stop offset="100%" stop-color="#EAE3D4"/>' +
+        '</radialGradient>' +
+        '<radialGradient id="' + id + '-rice" cx="45%" cy="45%" r="55%">' +
+          '<stop offset="0%" stop-color="#FDFBF4"/><stop offset="100%" stop-color="#E7DCBE"/>' +
+        '</radialGradient>' +
+        '<radialGradient id="' + id + '-broth" cx="48%" cy="48%" r="55%">' +
+          '<stop offset="0%" stop-color="#F8E193"/><stop offset="100%" stop-color="#DFB247"/>' +
+        '</radialGradient>' +
+        '<radialGradient id="' + id + '-biko" cx="50%" cy="45%" r="55%">' +
+          '<stop offset="0%" stop-color="#BE7933"/><stop offset="100%" stop-color="#854B18"/>' +
+        '</radialGradient>' +
+      '</defs>' +
+      '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>';
 
     if (dishId === "sinangag") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
-          '<defs>' +
-            '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-              '<stop offset="0%" stop-color="#8c6d49"/><stop offset="100%" stop-color="#4a3723"/>' +
-            '</radialGradient>' +
-            '<radialGradient id="' + id + '-rice" cx="45%" cy="45%" r="55%">' +
-              '<stop offset="0%" stop-color="#fdfaf0"/><stop offset="100%" stop-color="#e5d8b5"/>' +
-            '</radialGradient>' +
-          '</defs>' +
-          '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
-          '<line x1="305" y1="195" x2="388" y2="242" stroke="#222" stroke-width="18" stroke-linecap="round"/>' +
-          '<circle cx="200" cy="130" r="108" fill="#2b2b29" stroke="#141413" stroke-width="4"/>' +
-          '<circle cx="200" cy="130" r="92" fill="url(#' + id + '-rice)"/>' +
-          '<ellipse cx="236" cy="116" rx="36" ry="30" fill="#ffffff" stroke="#e2c986" stroke-width="2"/>' +
-          '<circle cx="238" cy="116" r="14" fill="#f09c2b"/>' +
-          '<circle cx="155" cy="105" r="4" fill="#b87624"/><circle cx="175" cy="148" r="4.5" fill="#b87624"/>' +
-          '<circle cx="195" cy="92" r="4" fill="#b87624"/><circle cx="162" cy="168" r="4" fill="#b87624"/>' +
-          '<circle cx="168" cy="126" r="3.5" fill="#4f7a5a"/><circle cx="212" cy="164" r="3.5" fill="#4f7a5a"/>' +
+          studioBg +
+          '<ellipse cx="200" cy="142" rx="112" ry="104" fill="rgba(28,33,30,0.11)"/>' +
+          '<line x1="305" y1="195" x2="386" y2="240" stroke="#242926" stroke-width="16" stroke-linecap="round"/>' +
+          '<circle cx="200" cy="130" r="104" fill="#2B302C" stroke="#181C1A" stroke-width="3.5"/>' +
+          '<circle cx="200" cy="130" r="89" fill="url(#' + id + '-rice)"/>' +
+          '<ellipse cx="235" cy="116" rx="34" ry="28" fill="#FFFFFF" stroke="#E5CF92" stroke-width="2"/>' +
+          '<circle cx="237" cy="116" r="13.5" fill="#EE9B28"/>' +
+          '<circle cx="156" cy="105" r="4" fill="#BA7824"/><circle cx="176" cy="148" r="4.5" fill="#BA7824"/>' +
+          '<circle cx="195" cy="92" r="4" fill="#BA7824"/><circle cx="163" cy="166" r="4" fill="#BA7824"/>' +
+          '<circle cx="168" cy="126" r="3.5" fill="#1F4E3D"/><circle cx="212" cy="162" r="3.5" fill="#1F4E3D"/>' +
         '</svg>'
       );
     }
     if (dishId === "arroz_caldo") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
-          '<defs>' +
-            '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-              '<stop offset="0%" stop-color="#9e8462"/><stop offset="100%" stop-color="#594631"/>' +
-            '</radialGradient>' +
-            '<radialGradient id="' + id + '-broth" cx="48%" cy="48%" r="55%">' +
-              '<stop offset="0%" stop-color="#f8df8d"/><stop offset="100%" stop-color="#dfb44b"/>' +
-            '</radialGradient>' +
-          '</defs>' +
-          '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
-          '<circle cx="200" cy="130" r="106" fill="#f2efe9" stroke="#c7c2b8" stroke-width="4"/>' +
-          '<circle cx="200" cy="130" r="90" fill="url(#' + id + '-broth)"/>' +
-          '<ellipse cx="235" cy="112" rx="24" ry="19" fill="#ffffff"/><circle cx="235" cy="112" r="10" fill="#eb8c1f"/>' +
-          '<path d="M148 118 L182 106 M152 142 L192 138 M168 164 L208 156" stroke="#f7f2e4" stroke-width="5" stroke-linecap="round"/>' +
-          '<path d="M175 92 L198 98 M212 152 L236 162" stroke="#d4721c" stroke-width="2.5"/>' +
-          '<circle cx="188" cy="124" r="4" fill="#3f7048"/><circle cx="208" cy="134" r="4" fill="#3f7048"/>' +
+          studioBg +
+          '<ellipse cx="200" cy="142" rx="108" ry="102" fill="rgba(28,33,30,0.10)"/>' +
+          '<circle cx="200" cy="130" r="102" fill="#FFFFFF" stroke="#D8D0C0" stroke-width="3.5"/>' +
+          '<circle cx="200" cy="130" r="87" fill="url(#' + id + '-broth)"/>' +
+          '<ellipse cx="234" cy="112" rx="23" ry="18" fill="#FFFFFF"/><circle cx="234" cy="112" r="9.5" fill="#E88B1E"/>' +
+          '<path d="M148 118 L182 106 M152 142 L192 138 M168 164 L208 156" stroke="#FAF4E6" stroke-width="5" stroke-linecap="round"/>' +
+          '<path d="M175 92 L198 98 M212 152 L236 162" stroke="#D4721C" stroke-width="2.5"/>' +
+          '<circle cx="188" cy="124" r="4" fill="#1F4E3D"/><circle cx="208" cy="134" r="4" fill="#1F4E3D"/>' +
         '</svg>'
       );
     }
     if (dishId === "veggie_bowl") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
-          '<defs>' +
-            '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-              '<stop offset="0%" stop-color="#d8d2c5"/><stop offset="100%" stop-color="#8c8475"/>' +
-            '</radialGradient>' +
-          '</defs>' +
-          '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
-          '<circle cx="200" cy="130" r="105" fill="#3b423c" stroke="#222622" stroke-width="4"/>' +
-          '<circle cx="200" cy="130" r="88" fill="#f7f3e6"/>' +
-          '<circle cx="156" cy="98" r="18" fill="#3f7848"/><circle cx="176" cy="84" r="16" fill="#4f8c58"/>' +
-          '<circle cx="244" cy="102" r="13" fill="#e0742b"/><circle cx="258" cy="126" r="13" fill="#e0742b"/>' +
-          '<ellipse cx="185" cy="168" rx="22" ry="12" fill="#63452c"/><ellipse cx="225" cy="162" rx="20" ry="11" fill="#63452c"/>' +
-          '<circle cx="202" cy="126" r="2.5" fill="#b89d6b"/><circle cx="212" cy="132" r="2.5" fill="#b89d6b"/>' +
+          studioBg +
+          '<ellipse cx="200" cy="142" rx="108" ry="102" fill="rgba(28,33,30,0.10)"/>' +
+          '<circle cx="200" cy="130" r="102" fill="#1F4E3D" stroke="#14241D" stroke-width="3.5"/>' +
+          '<circle cx="200" cy="130" r="86" fill="#FAF6EB"/>' +
+          '<circle cx="156" cy="98" r="18" fill="#3B7A4A"/><circle cx="176" cy="84" r="15.5" fill="#4E8E5A"/>' +
+          '<circle cx="244" cy="102" r="13" fill="#E0762B"/><circle cx="256" cy="126" r="12.5" fill="#E0762B"/>' +
+          '<ellipse cx="185" cy="168" rx="21" ry="11.5" fill="#6F4E32"/><ellipse cx="224" cy="162" rx="19" ry="10.5" fill="#6F4E32"/>' +
+          '<circle cx="202" cy="126" r="2.5" fill="#C89B3C"/><circle cx="212" cy="132" r="2.5" fill="#C89B3C"/>' +
         '</svg>'
       );
     }
     if (dishId === "garlic_pilaf" || dishId === "red_pilaf") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
-          '<defs>' +
-            '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-              '<stop offset="0%" stop-color="#785a46"/><stop offset="100%" stop-color="#3d2c21"/>' +
-            '</radialGradient>' +
-          '</defs>' +
-          '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
-          '<ellipse cx="200" cy="130" rx="145" ry="96" fill="#f7f4ed" stroke="#ccc6b8" stroke-width="4"/>' +
-          '<ellipse cx="200" cy="130" rx="122" ry="76" fill="#ecdca6"/>' +
-          '<ellipse cx="165" cy="112" rx="10" ry="6" fill="#c98e49"/><ellipse cx="228" cy="105" rx="10" ry="6" fill="#c98e49"/>' +
-          '<ellipse cx="215" cy="148" rx="10" ry="6" fill="#c98e49"/><ellipse cx="152" cy="142" rx="10" ry="6" fill="#c98e49"/>' +
-          '<polygon points="195,118 208,108 214,126 198,132" fill="#4f7a5a"/>' +
+          studioBg +
+          '<ellipse cx="200" cy="142" rx="146" ry="96" fill="rgba(28,33,30,0.09)"/>' +
+          '<ellipse cx="200" cy="130" rx="142" ry="93" fill="#FFFFFF" stroke="#D8D0C0" stroke-width="3.5"/>' +
+          '<ellipse cx="200" cy="130" rx="119" ry="74" fill="#F0DFAA"/>' +
+          '<ellipse cx="165" cy="112" rx="10" ry="6" fill="#C98E49"/><ellipse cx="228" cy="105" rx="10" ry="6" fill="#C98E49"/>' +
+          '<ellipse cx="215" cy="148" rx="10" ry="6" fill="#C98E49"/><ellipse cx="152" cy="142" rx="10" ry="6" fill="#C98E49"/>' +
+          '<polygon points="195,118 208,108 214,126 198,132" fill="#1F4E3D"/>' +
         '</svg>'
       );
     }
     if (dishId === "champorado" || dishId === "black_pudding") {
       return (
         '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
-          '<defs>' +
-            '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-              '<stop offset="0%" stop-color="#8c7561"/><stop offset="100%" stop-color="#423429"/>' +
-            '</radialGradient>' +
-          '</defs>' +
-          '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
-          '<circle cx="200" cy="130" r="104" fill="#e8e4dc" stroke="#b8b2a6" stroke-width="4"/>' +
-          '<circle cx="200" cy="130" r="88" fill="#4a281c"/>' +
-          '<path d="M162 128 Q185 92 222 112 Q248 128 218 158 Q188 175 172 145 Q182 125 205 132" fill="none" stroke="#fcfaf5" stroke-width="8" stroke-linecap="round"/>' +
-          '<rect x="192" y="116" width="18" height="18" rx="4" fill="#d9a04c"/>' +
+          studioBg +
+          '<ellipse cx="200" cy="142" rx="106" ry="100" fill="rgba(28,33,30,0.10)"/>' +
+          '<circle cx="200" cy="130" r="102" fill="#FFFFFF" stroke="#D8D0C0" stroke-width="3.5"/>' +
+          '<circle cx="200" cy="130" r="86" fill="#4E2B1E"/>' +
+          '<path d="M162 128 Q185 92 222 112 Q248 128 218 158 Q188 175 172 145 Q182 125 205 132" fill="none" stroke="#FCFBF7" stroke-width="8" stroke-linecap="round"/>' +
+          '<rect x="192" y="116" width="18" height="18" rx="4" fill="#DDA64E"/>' +
         '</svg>'
       );
     }
     return (
       '<svg class="scene-svg" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice">' +
-        '<defs>' +
-          '<radialGradient id="' + id + '-bg" cx="50%" cy="50%" r="70%">' +
-            '<stop offset="0%" stop-color="#c9a46b"/><stop offset="100%" stop-color="#7d5c2e"/>' +
-          '</radialGradient>' +
-          '<radialGradient id="' + id + '-biko" cx="50%" cy="45%" r="55%">' +
-            '<stop offset="0%" stop-color="#b87430"/><stop offset="100%" stop-color="#7a4616"/>' +
-          '</radialGradient>' +
-        '</defs>' +
-        '<rect width="400" height="260" fill="url(#' + id + '-bg)"/>' +
-        '<circle cx="200" cy="130" r="110" fill="#3a6b3e" stroke="#254728" stroke-width="4"/>' +
-        '<circle cx="200" cy="130" r="90" fill="url(#' + id + '-biko)"/>' +
-        '<path d="M135 105 L265 155 M135 155 L265 105 M165 75 L235 185 M235 75 L165 185" stroke="rgba(255,235,200,0.28)" stroke-width="2"/>' +
-        '<circle cx="182" cy="118" r="6" fill="#522b0a"/><circle cx="214" cy="112" r="6.5" fill="#522b0a"/>' +
-        '<circle cx="198" cy="136" r="7" fill="#522b0a"/><circle cx="224" cy="144" r="5.5" fill="#522b0a"/>' +
-        '<circle cx="172" cy="146" r="6" fill="#522b0a"/>' +
+        studioBg +
+        '<ellipse cx="200" cy="142" rx="112" ry="104" fill="rgba(28,33,30,0.10)"/>' +
+        '<circle cx="200" cy="130" r="105" fill="#2D5E43" stroke="#1B3E2B" stroke-width="3.5"/>' +
+        '<circle cx="200" cy="130" r="87" fill="url(#' + id + '-biko)"/>' +
+        '<path d="M135 105 L265 155 M135 155 L265 105 M165 75 L235 185 M235 75 L165 185" stroke="rgba(255,235,200,0.32)" stroke-width="2"/>' +
+        '<circle cx="182" cy="118" r="6" fill="#592F0C"/><circle cx="214" cy="112" r="6.5" fill="#592F0C"/>' +
+        '<circle cx="198" cy="136" r="7" fill="#592F0C"/><circle cx="224" cy="144" r="5.5" fill="#592F0C"/>' +
+        '<circle cx="172" cy="146" r="6" fill="#592F0C"/>' +
       '</svg>'
     );
   }

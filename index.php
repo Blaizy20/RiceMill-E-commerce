@@ -113,10 +113,9 @@ require_once __DIR__ . '/includes/header.php';
   </div>
 </section>
 
-<!-- PART 4: UNIFIED BOTTOM SECTIONS -->
-<section class="container bottom-showcase">
-  <!-- 4A. Rice Kitchen Feature Banner -->
-  <div class="kitchen-feature-banner" data-media="Interactive Cross-link - directs visitors to the Rice Kitchen cooking studio">
+<!-- PART 4A: RICE KITCHEN FEATURE BAND (FULL-WIDTH WARM SURFACE, ZERO NESTED CARDS) -->
+<section class="kitchen-feature-band" data-media="Interactive Cross-link - directs visitors to the Rice Kitchen cooking studio">
+  <div class="kitchen-feature-inner">
     <div class="kitchen-banner-copy">
       <h2 class="section-title">Not sure which rice fits your dish?</h2>
       <p class="kitchen-banner-sub">Use our Rice Kitchen water-to-rice ratio calculator to dial in cup counts, fluffy-to-sticky texture adjustments, and dish pairings across all six local grains.</p>
@@ -157,8 +156,10 @@ require_once __DIR__ . '/includes/header.php';
       </div>
     </div>
   </div>
+</section>
 
-  <!-- 4B. Ready for the Table CTA Strip -->
+<!-- PART 4B: READY FOR THE TABLE CTA STRIP -->
+<section class="container bottom-cta-section">
   <div class="table-cta-strip" data-media="High-contrast direct shop call to action">
     <div class="table-cta-copy">
       <h2 class="table-cta-title">Ready for the Table</h2>

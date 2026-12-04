@@ -108,57 +108,109 @@
     return Math.round(raw);
   }
 
-  /* SHARED ANIMATED POT SVG (uses CSS tokens for light/dark theme parity) */
+  /* SHARED ANIMATED POT SVG (distinct rice bed, clear water layer & side callout) */
   function renderPotSVG(container, calc, cups, isBoiling) {
     if (!container) return;
-    const maxPotHeight = 110;
-    const potBottomY = 155;
-    const fraction = global.clamp(calc.waterMl / 5000, 0.08, 0.95);
-    const waterHeight = Math.round(fraction * maxPotHeight);
-    const waterY = potBottomY - waterHeight;
-    const riceHeight = Math.round(global.clamp(cups / 10, 0.08, 0.5) * 45);
+    const potTopY = 54;
+    const potBottomY = 198;
+    const maxInteriorHeight = potBottomY - potTopY - 8;
+    const riceHeight = Math.round(global.clamp(cups / 10, 0.18, 0.44) * maxInteriorHeight);
     const riceY = potBottomY - riceHeight;
+    const waterAboveHeight = Math.round(global.clamp(calc.waterMl / 4600, 0.18, 0.54) * maxInteriorHeight);
+    const waterY = Math.max(potTopY + 10, riceY - waterAboveHeight);
+    const waterTotalHeight = potBottomY - waterY;
 
     let svg = container.querySelector("svg.shared-pot-svg");
     if (!svg) {
       container.innerHTML =
-        '<svg class="shared-pot-svg" width="260" height="190" viewBox="0 0 260 190" role="img" aria-label="Animated rice cooking pot showing water level">' +
+        '<svg class="shared-pot-svg" viewBox="0 0 364 232" role="img" aria-label="Animated rice cooking pot showing rice bed and water level">' +
+          '<defs>' +
+            '<clipPath id="pot-interior-clip"><rect x="38" y="56" width="176" height="142" rx="12"/></clipPath>' +
+          '</defs>' +
           '<g class="pot-steam-group" style="display:none;">' +
-            '<path class="anim-steam-1" d="M95 36 Q90 20 98 8" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-            '<path class="anim-steam-2" d="M130 34 Q125 18 133 6" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
-            '<path class="anim-steam-3" d="M165 36 Q160 20 168 8" stroke="var(--accent)" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
+            '<path class="anim-steam-1" d="M88 42 Q82 24 92 10" stroke="#1F4E3D" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.72"/>' +
+            '<path class="anim-steam-2" d="M126 38 Q120 18 130 5" stroke="#1F4E3D" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.82"/>' +
+            '<path class="anim-steam-3" d="M164 42 Q158 24 168 10" stroke="#1F4E3D" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.72"/>' +
           '</g>' +
-          '<rect x="55" y="45" width="150" height="110" rx="8" fill="var(--pot-body)" stroke="var(--pot-stroke)" stroke-width="3"/>' +
-          '<path d="M40 58 L55 58 M205 58 L220 58" stroke="var(--pot-stroke)" stroke-width="4" stroke-linecap="round"/>' +
-          '<rect class="pot-water-rect" x="57" y="' + waterY + '" width="146" height="' + waterHeight + '" fill="var(--pot-water)"/>' +
-          '<rect class="pot-rice-rect" x="57" y="' + riceY + '" width="146" height="' + riceHeight + '" fill="var(--pot-rice)" opacity="0.88"/>' +
+          '<!-- Grounded shadow under pot -->' +
+          '<ellipse cx="126" cy="212" rx="94" ry="9.5" fill="rgba(28, 33, 30, 0.08)"/>' +
+          '<!-- Pot handles -->' +
+          '<path d="M18 76 H36 M216 76 H234" stroke="#1C211E" stroke-width="5.2" stroke-linecap="round"/>' +
+          '<!-- Pot outer shell -->' +
+          '<rect x="36" y="54" width="180" height="146" rx="16" fill="#FFFFFF" stroke="#1C211E" stroke-width="3"/>' +
+          '<!-- Interior clipped water + distinct rice bed -->' +
+          '<g clip-path="url(#pot-interior-clip)">' +
+            '<rect class="pot-water-rect" x="38" y="' + waterY + '" width="176" height="' + waterTotalHeight + '" fill="#CFE3D8"/>' +
+            '<line class="pot-water-meniscus" x1="38" y1="' + waterY + '" x2="214" y2="' + waterY + '" stroke="#1F4E3D" stroke-width="1.8" opacity="0.6"/>' +
+            '<rect class="pot-rice-rect" x="38" y="' + riceY + '" width="176" height="' + riceHeight + '" fill="#EDE2CC"/>' +
+            '<line class="pot-rice-surface" x1="38" y1="' + riceY + '" x2="214" y2="' + riceY + '" stroke="#C89B3C" stroke-width="2.2" opacity="0.85"/>' +
+            '<g class="pot-rice-grains" fill="#FCF9F2" opacity="0.9">' +
+              '<ellipse cx="66" cy="186" rx="6" ry="2.4" transform="rotate(-12 66 186)"/>' +
+              '<ellipse cx="94" cy="189" rx="6" ry="2.4" transform="rotate(14 94 189)"/>' +
+              '<ellipse cx="126" cy="185" rx="6" ry="2.4" transform="rotate(-6 126 185)"/>' +
+              '<ellipse cx="158" cy="189" rx="6" ry="2.4" transform="rotate(16 158 189)"/>' +
+              '<ellipse cx="186" cy="186" rx="6" ry="2.4" transform="rotate(-15 186 186)"/>' +
+              '<ellipse cx="110" cy="178" rx="5.5" ry="2.1" transform="rotate(8 110 178)"/>' +
+              '<ellipse cx="144" cy="179" rx="5.5" ry="2.1" transform="rotate(-10 144 179)"/>' +
+            '</g>' +
+          '</g>' +
+          '<!-- Boiling bubbles -->' +
           '<g class="pot-bubbles-group" style="display:none;">' +
-            '<circle class="cook-bubble-1" cx="95" cy="140" r="4" fill="var(--accent)"/>' +
-            '<circle class="cook-bubble-2" cx="130" cy="145" r="5" fill="var(--accent)"/>' +
-            '<circle class="cook-bubble-3" cx="165" cy="142" r="4" fill="var(--accent)"/>' +
+            '<circle class="cook-bubble-1" cx="88" cy="156" r="4.5" fill="#1F4E3D" opacity="0.78"/>' +
+            '<circle class="cook-bubble-2" cx="126" cy="162" r="5.2" fill="#1F4E3D" opacity="0.82"/>' +
+            '<circle class="cook-bubble-3" cx="164" cy="158" r="4.5" fill="#1F4E3D" opacity="0.78"/>' +
           '</g>' +
+          '<!-- Pot rim highlight -->' +
+          '<path d="M32 54 H220" stroke="#1C211E" stroke-width="3.8" stroke-linecap="round"/>' +
+          '<!-- Side water level callout (cleanly outside pot outline) -->' +
           '<g class="pot-level-line" style="transform: translateY(' + waterY + 'px);">' +
-            '<line x1="50" y1="0" x2="212" y2="0" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3"/>' +
-            '<rect x="64" y="-18" width="132" height="16" rx="3" fill="var(--accent)"/>' +
-            '<text class="pot-level-text" x="130" y="-6" text-anchor="middle" font-size="10" font-weight="bold" fill="#ffffff"></text>' +
+            '<line x1="216" y1="0" x2="238" y2="0" stroke="#1F4E3D" stroke-width="1.8" stroke-dasharray="3 3"/>' +
+            '<circle cx="216" cy="0" r="3.2" fill="#1F4E3D"/>' +
+            '<rect x="240" y="-18" width="118" height="36" rx="9" fill="#1F4E3D"/>' +
+            '<text class="pot-level-text-top" x="299" y="-2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF"></text>' +
+            '<text class="pot-level-text-sub" x="299" y="11" text-anchor="middle" font-size="9.5" font-weight="500" fill="#D5E4DC"></text>' +
+          '</g>' +
+          '<!-- Distinct Rice Bed side callout -->' +
+          '<g class="pot-rice-callout" style="transform: translateY(' + Math.round(riceY + riceHeight / 2) + 'px);">' +
+            '<line x1="216" y1="0" x2="238" y2="0" stroke="#C89B3C" stroke-width="1.8" stroke-dasharray="3 3"/>' +
+            '<circle cx="216" cy="0" r="3" fill="#C89B3C"/>' +
+            '<text class="pot-rice-label-text" x="244" y="4" font-size="11" font-weight="600" fill="#5A635C"></text>' +
           '</g>' +
         '</svg>';
       svg = container.querySelector("svg.shared-pot-svg");
     }
 
     const waterRect = svg.querySelector(".pot-water-rect");
+    const waterMeniscus = svg.querySelector(".pot-water-meniscus");
     const riceRect = svg.querySelector(".pot-rice-rect");
+    const riceSurface = svg.querySelector(".pot-rice-surface");
     const levelGroup = svg.querySelector(".pot-level-line");
-    const levelText = svg.querySelector(".pot-level-text");
+    const levelTop = svg.querySelector(".pot-level-text-top");
+    const levelSub = svg.querySelector(".pot-level-text-sub");
+    const riceCallout = svg.querySelector(".pot-rice-callout");
+    const riceLabel = svg.querySelector(".pot-rice-label-text");
     const steamGroup = svg.querySelector(".pot-steam-group");
     const bubblesGroup = svg.querySelector(".pot-bubbles-group");
 
     waterRect.setAttribute("y", String(waterY));
-    waterRect.setAttribute("height", String(waterHeight));
+    waterRect.setAttribute("height", String(waterTotalHeight));
+    if (waterMeniscus) {
+      waterMeniscus.setAttribute("y1", String(waterY));
+      waterMeniscus.setAttribute("y2", String(waterY));
+    }
     riceRect.setAttribute("y", String(riceY));
     riceRect.setAttribute("height", String(riceHeight));
+    if (riceSurface) {
+      riceSurface.setAttribute("y1", String(riceY));
+      riceSurface.setAttribute("y2", String(riceY));
+    }
     levelGroup.style.transform = "translateY(" + waterY + "px)";
-    levelText.textContent = calc.waterCups + " cups (" + calc.waterMl + " ml)";
+    if (levelTop) levelTop.textContent = calc.waterCups + " cups water";
+    if (levelSub) levelSub.textContent = calc.waterMl + " ml";
+
+    const riceMidY = Math.max(waterY + 34, Math.min(potBottomY - 12, Math.round(riceY + riceHeight / 2)));
+    if (riceCallout) riceCallout.style.transform = "translateY(" + riceMidY + "px)";
+    if (riceLabel) riceLabel.textContent = cups + (cups === 1 ? " cup rice" : " cups rice");
 
     steamGroup.style.display = isBoiling ? "block" : "none";
     bubblesGroup.style.display = isBoiling ? "block" : "none";

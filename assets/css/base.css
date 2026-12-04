@@ -483,16 +483,16 @@ body.show-media-notes [data-media]::before {
 }
 
 .nav-btn.active {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border-color: rgba(31, 78, 61, 0.16);
+  background: #E8F0EC;
+  color: #1F4E3D;
+  border-color: transparent;
   font-weight: 600;
 }
 
 .nav-btn.active:hover {
-  background: var(--accent-soft-hover);
-  border-color: rgba(31, 78, 61, 0.24);
-  color: var(--accent-dark);
+  background: #DCE8E2;
+  border-color: transparent;
+  color: #173C2F;
 }
 
 .nav-cart-pill {
