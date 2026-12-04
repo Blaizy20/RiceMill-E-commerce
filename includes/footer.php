@@ -34,7 +34,7 @@ $clientBootstrap = array_merge([
     <div class="cart-footer">
       <div class="cart-subtotal-row">
         <span>Subtotal</span>
-        <span id="cart-subtotal-display">PHP <?= (int) $cartSummary['subtotal'] ?></span>
+        <span id="cart-subtotal-display"><?= h(format_peso((int) $cartSummary['subtotal'])) ?></span>
       </div>
       <button type="button" class="btn-primary btn-full" id="place-order-btn" onclick="placeOrder()" <?= $cartSummary['count'] === 0 ? 'disabled' : '' ?>>Place Order</button>
     </div>
@@ -44,30 +44,10 @@ $clientBootstrap = array_merge([
   <dialog class="modal-dialog" id="kitchen-clip-modal" closedby="any" aria-labelledby="kitchen-modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="kitchen-modal-title" class="section-heading-md">Cook Clip Simulator</h2>
-        <button type="button" id="kitchen-modal-close-btn" autofocus onclick="playClick(); closeKitchenClipModal()" aria-label="Close Cook Clip modal">Close (Esc)</button>
+        <h2 id="kitchen-modal-title" class="section-heading-md">Recipe Walkthrough</h2>
+        <button type="button" id="kitchen-modal-close-btn" autofocus onclick="playClick(); closeKitchenClipModal()" aria-label="Close recipe walkthrough">Close</button>
       </div>
       <div id="kitchen-modal-clip-body"></div>
-    </div>
-  </dialog>
-
-  <!-- MODAL: MEET THE MILLER (Native <dialog> with light dismiss) -->
-  <dialog class="modal-dialog" id="miller-modal" closedby="any" aria-labelledby="miller-modal-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 id="miller-modal-title" class="section-heading-md">Meet the Head Miller</h2>
-        <button type="button" id="miller-modal-close-btn" autofocus onclick="playClick(); closeMillerModal()" aria-label="Close Meet the Miller modal">Close (Esc)</button>
-      </div>
-      <div class="miller-modal-grid">
-        <div id="miller-modal-video-slot" data-media="Sample visual - will be replaced with interview footage of the head miller"></div>
-        <div id="miller-modal-mill-slot" data-media="Sample visual - will be replaced with B-roll of the mill interior and rollers"></div>
-      </div>
-      <blockquote id="miller-quote-text" class="miller-quote">
-        "At <?= h(SITE_NAME) ?>, we test moisture on every harvest sack before hulling. Gentle roller pressure keeps the whole grain unbroken so your pot cooks evenly every single time."
-      </blockquote>
-      <div class="inline-controls">
-        <button type="button" class="btn-primary" id="miller-voice-btn" onclick="toggleMillerVoice()">Auto Voice: Off</button>
-      </div>
     </div>
   </dialog>
 

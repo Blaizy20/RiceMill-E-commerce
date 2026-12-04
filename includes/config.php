@@ -33,15 +33,16 @@ $MEDIA_FILES = [
     'stage-5' => 'media/journey-posters/stage-5.webp',
     'stage-6' => 'media/journey-posters/stage-6.webp',
     'stage-7' => 'media/journey-posters/stage-7.webp',
-    'dish-sinangag' => '',
-    'dish-arroz_caldo' => '',
-    'dish-biko' => '',
-    'dish-veggie_bowl' => '',
-    'dish-garlic_pilaf' => '',
-    'dish-champorado' => '',
-    'cooked-Fluffy' => '',
-    'cooked-Soft' => '',
-    'cooked-Sticky' => '',
+    'dish-sinangag' => 'assets/img/dishes/sinangag.jpg',
+    'dish-arroz_caldo' => 'assets/img/dishes/arroz_caldo.jpg',
+    'dish-biko' => 'assets/img/dishes/biko.jpg',
+    'dish-veggie_bowl' => 'assets/img/dishes/veggie_bowl.jpg',
+    'dish-garlic_pilaf' => 'assets/img/dishes/garlic_pilaf.jpg',
+    'dish-champorado' => 'assets/img/dishes/champorado.jpg',
+    'cooked-Fluffy' => 'assets/img/dishes/cooked_rice_macro.jpg',
+    'cooked-Soft' => 'assets/img/dishes/cooked_rice_macro.jpg',
+    'cooked-Sticky' => 'assets/img/dishes/cooked_rice_macro.jpg',
+    'raw-macro' => 'assets/img/dishes/raw_rice_macro.jpg',
     'miller' => '',
     'farm' => 'media/hero-poster.webp',
     'mill' => 'media/image_2026-11-20_230102894.png',
@@ -56,6 +57,9 @@ $PRODUCTS = [
         'description' => '100% whole-grain well-milled white rice from Jhosz Rice Mill that steams light, fluffy, and separate for everyday Filipino meals.',
         'dishId' => 'sinangag',
         'tip' => 'Rinse gently once or twice and let cooked grains rest 5 minutes before fluffing so each kernel stays separate.',
+        'previewVideo' => 'media/journey-clips/stage-5.mp4',
+        'raw_grain_photo' => 'assets/img/dishes/raw_rice_macro.jpg',
+        'cooked_grain_photo' => 'assets/img/dishes/cooked_rice_macro.jpg',
     ],
     [
         'id' => 'arroz_pandan',
@@ -65,6 +69,9 @@ $PRODUCTS = [
         'description' => 'Fragrant pandan-scented long grain that cooks tender and velvety, absorbing ginger and garlic broth cleanly.',
         'dishId' => 'arroz_caldo',
         'tip' => 'Use a light single rinse to keep its natural pandan aroma and silky starch intact.',
+        'previewVideo' => 'media/journey-clips/stage-6.mp4',
+        'raw_grain_photo' => 'assets/img/dishes/raw_rice_macro.jpg',
+        'cooked_grain_photo' => 'assets/img/dishes/cooked_rice_macro.jpg',
     ],
     [
         'id' => 'buko_pandan',
@@ -74,6 +81,9 @@ $PRODUCTS = [
         'description' => 'Soft, aromatic premium white variety with a mild sweet pandan finish that pairs naturally with coconut milk and kakanin.',
         'dishId' => 'biko',
         'tip' => 'Keep the water measure slightly restrained so the soft aromatic grains stay glossy and tender without turning mushy.',
+        'previewVideo' => 'media/journey-clips/stage-5.mp4',
+        'raw_grain_photo' => 'assets/img/dishes/raw_rice_macro.jpg',
+        'cooked_grain_photo' => 'assets/img/dishes/cooked_rice_macro.jpg',
     ],
     [
         'id' => 'alliah_jade',
@@ -83,6 +93,9 @@ $PRODUCTS = [
         'description' => 'Reliable everyday well-milled white rice from Jhosz Rice Mill with a clean, balanced bite for ulam and hearty bowls.',
         'dishId' => 'veggie_bowl',
         'tip' => 'Soak for 10 minutes before cooking if you want a softer everyday table texture with even hydration.',
+        'previewVideo' => 'media/journey-clips/stage-6.mp4',
+        'raw_grain_photo' => 'assets/img/dishes/raw_rice_macro.jpg',
+        'cooked_grain_photo' => 'assets/img/dishes/cooked_rice_macro.jpg',
     ],
     [
         'id' => 'trishia_premium',
@@ -92,6 +105,9 @@ $PRODUCTS = [
         'description' => 'Polished select-grade grain milled for uniform length, bright finish, and consistent texture across large family pots.',
         'dishId' => 'garlic_pilaf',
         'tip' => 'Toast the drained grains briefly in oil or butter before adding stock for a savory pilaf finish.',
+        'previewVideo' => 'media/journey-clips/stage-5.mp4',
+        'raw_grain_photo' => 'assets/img/dishes/raw_rice_macro.jpg',
+        'cooked_grain_photo' => 'assets/img/dishes/cooked_rice_macro.jpg',
     ],
     [
         'id' => 'jasmine_denorado',
@@ -101,6 +117,9 @@ $PRODUCTS = [
         'description' => 'Plump, mildly sweet Denorado-style aromatic rice that turns soft and comforting in both steamed bowls and warm cocoa porridge.',
         'dishId' => 'champorado',
         'tip' => 'Simmer on low heat with a pinch of salt to highlight the grain\'s natural sweetness and creamy body.',
+        'previewVideo' => 'media/journey-clips/stage-6.mp4',
+        'raw_grain_photo' => 'assets/img/dishes/raw_rice_macro.jpg',
+        'cooked_grain_photo' => 'assets/img/dishes/cooked_rice_macro.jpg',
     ],
 ];
 
@@ -317,6 +336,27 @@ function resolve_media_files(array $configured): array
 
 $MEDIA_FILES = resolve_media_files($MEDIA_FILES);
 
+// Attach cache-busted media URLs to products and dishes for Shop & Product Detail multimedia
+foreach ($PRODUCTS as $idx => $p) {
+    $PRODUCTS[$idx]['sackPhoto'] = $MEDIA_FILES['sack-' . $p['id']] ?? '';
+    $PRODUCTS[$idx]['previewVideo'] = asset_url((string) ($p['previewVideo'] ?? 'media/journey-clips/stage-5.mp4'));
+    $PRODUCTS[$idx]['raw_grain_photo'] = asset_url((string) ($p['raw_grain_photo'] ?? 'assets/img/dishes/raw_rice_macro.jpg'));
+    $PRODUCTS[$idx]['cooked_grain_photo'] = asset_url((string) ($p['cooked_grain_photo'] ?? 'assets/img/dishes/cooked_rice_macro.jpg'));
+}
+unset($p);
+
+foreach ($DISHES as $dKey => $dVal) {
+    $dishPoster = $MEDIA_FILES['dish-' . $dKey] ?? asset_url('assets/img/dishes/' . $dKey . '.jpg');
+    $DISHES[$dKey]['photo'] = $dishPoster;
+    $DISHES[$dKey]['recipeVideo'] = [
+        'type' => 'video', // Set to 'youtube' and populate 'youtubeId' to embed a YouTube cooking video per variety
+        'youtubeId' => '',
+        'src' => asset_url('media/journey-clips/stage-7.mp4'),
+        'poster' => $dishPoster,
+    ];
+}
+unset($dVal);
+
 $STAGE_CLIPS = [
     0 => ['url' => asset_url('media/journey-clips/stage-0.mp4'), 'poster' => asset_url('media/journey-posters/stage-0.webp'), 'duration' => 9.85],
     1 => ['url' => asset_url('media/journey-clips/stage-1.mp4'), 'poster' => asset_url('media/journey-posters/stage-1.webp'), 'duration' => 9.8],
@@ -358,6 +398,21 @@ function compute_sack_price(int $basePricePerKg, int $sizeKg): int
         return (int) round($raw * 0.90);
     }
     return (int) round($raw);
+}
+
+function format_peso(int|float $amount): string
+{
+    $rounded = round((float) $amount, 2);
+    $hasDecimals = abs($rounded - floor($rounded)) > 0.001;
+    return '₱' . number_format($rounded, $hasDecimals ? 2 : 0);
+}
+
+function format_per_kg_rate(int $basePricePerKg, int $sizeKg): string
+{
+    $normalized = in_array($sizeKg, ALLOWED_SACK_SIZES, true) ? $sizeKg : DEFAULT_SACK_SIZE;
+    $total = compute_sack_price($basePricePerKg, $normalized);
+    $rate = $total / $normalized;
+    return format_peso($rate) . '/kg';
 }
 
 function get_cart(): array

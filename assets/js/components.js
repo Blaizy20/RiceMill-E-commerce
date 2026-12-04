@@ -108,22 +108,36 @@
     return Math.round(raw);
   }
 
-  /* SHARED ANIMATED POT SVG (distinct rice bed, clear water layer & side callout) */
+  function formatPeso(amount) {
+    const num = Math.round(Number(amount || 0) * 100) / 100;
+    const hasDec = Math.abs(num - Math.floor(num)) > 0.001;
+    return "₱" + num.toLocaleString("en-PH", {
+      minimumFractionDigits: hasDec ? 2 : 0,
+      maximumFractionDigits: hasDec ? 2 : 0
+    });
+  }
+
+  /* SHARED ANIMATED POT SVG (live scaling across 1-10 cups & all textures, clipped bubbles) */
   function renderPotSVG(container, calc, cups, isBoiling) {
     if (!container) return;
     const potTopY = 54;
     const potBottomY = 198;
-    const maxInteriorHeight = potBottomY - potTopY - 8;
-    const riceHeight = Math.round(global.clamp(cups / 10, 0.18, 0.44) * maxInteriorHeight);
+    const maxInteriorHeight = potBottomY - potTopY - 10;
+    const cupFraction = global.clamp((cups - 1) / 9, 0, 1);
+    const riceHeight = Math.round((0.12 + cupFraction * 0.34) * maxInteriorHeight);
     const riceY = potBottomY - riceHeight;
-    const waterAboveHeight = Math.round(global.clamp(calc.waterMl / 4600, 0.18, 0.54) * maxInteriorHeight);
-    const waterY = Math.max(potTopY + 10, riceY - waterAboveHeight);
+    const waterRatioSpan = global.clamp((calc.waterMl - 220) / 3800, 0, 1);
+    const waterAboveHeight = Math.round((0.11 + waterRatioSpan * 0.36) * maxInteriorHeight);
+    const waterY = Math.max(potTopY + 8, riceY - waterAboveHeight);
     const waterTotalHeight = potBottomY - waterY;
+    const bubbleY1 = Math.round(global.clamp(riceY - Math.max(6, waterAboveHeight * 0.32), waterY + 8, riceY - 4));
+    const bubbleY2 = Math.round(global.clamp(riceY - Math.max(8, waterAboveHeight * 0.48), waterY + 8, riceY - 4));
+    const bubbleY3 = Math.round(global.clamp(riceY - Math.max(6, waterAboveHeight * 0.25), waterY + 8, riceY - 4));
 
     let svg = container.querySelector("svg.shared-pot-svg");
     if (!svg) {
       container.innerHTML =
-        '<svg class="shared-pot-svg" viewBox="0 0 364 232" role="img" aria-label="Animated rice cooking pot showing rice bed and water level">' +
+        '<svg class="shared-pot-svg" viewBox="0 0 384 232" role="img" aria-label="Animated rice cooking pot showing rice bed and water level">' +
           '<defs>' +
             '<clipPath id="pot-interior-clip"><rect x="38" y="56" width="176" height="142" rx="12"/></clipPath>' +
           '</defs>' +
@@ -132,16 +146,17 @@
             '<path class="anim-steam-2" d="M126 38 Q120 18 130 5" stroke="#1F4E3D" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.82"/>' +
             '<path class="anim-steam-3" d="M164 42 Q158 24 168 10" stroke="#1F4E3D" stroke-width="2.8" fill="none" stroke-linecap="round" opacity="0.72"/>' +
           '</g>' +
-          '<!-- Grounded shadow under pot -->' +
           '<ellipse cx="126" cy="212" rx="94" ry="9.5" fill="rgba(28, 33, 30, 0.08)"/>' +
-          '<!-- Pot handles -->' +
           '<path d="M18 76 H36 M216 76 H234" stroke="#1C211E" stroke-width="5.2" stroke-linecap="round"/>' +
-          '<!-- Pot outer shell -->' +
           '<rect x="36" y="54" width="180" height="146" rx="16" fill="#FFFFFF" stroke="#1C211E" stroke-width="3"/>' +
-          '<!-- Interior clipped water + distinct rice bed -->' +
           '<g clip-path="url(#pot-interior-clip)">' +
             '<rect class="pot-water-rect" x="38" y="' + waterY + '" width="176" height="' + waterTotalHeight + '" fill="#CFE3D8"/>' +
             '<line class="pot-water-meniscus" x1="38" y1="' + waterY + '" x2="214" y2="' + waterY + '" stroke="#1F4E3D" stroke-width="1.8" opacity="0.6"/>' +
+            '<g class="pot-bubbles-group" style="display:none;">' +
+              '<circle class="cook-bubble-1" cx="88" cy="' + bubbleY1 + '" r="4.2" fill="#1F4E3D" opacity="0.75"/>' +
+              '<circle class="cook-bubble-2" cx="126" cy="' + bubbleY2 + '" r="4.8" fill="#1F4E3D" opacity="0.8"/>' +
+              '<circle class="cook-bubble-3" cx="164" cy="' + bubbleY3 + '" r="4.2" fill="#1F4E3D" opacity="0.75"/>' +
+            '</g>' +
             '<rect class="pot-rice-rect" x="38" y="' + riceY + '" width="176" height="' + riceHeight + '" fill="#EDE2CC"/>' +
             '<line class="pot-rice-surface" x1="38" y1="' + riceY + '" x2="214" y2="' + riceY + '" stroke="#C89B3C" stroke-width="2.2" opacity="0.85"/>' +
             '<g class="pot-rice-grains" fill="#FCF9F2" opacity="0.9">' +
@@ -154,23 +169,14 @@
               '<ellipse cx="144" cy="179" rx="5.5" ry="2.1" transform="rotate(-10 144 179)"/>' +
             '</g>' +
           '</g>' +
-          '<!-- Boiling bubbles -->' +
-          '<g class="pot-bubbles-group" style="display:none;">' +
-            '<circle class="cook-bubble-1" cx="88" cy="156" r="4.5" fill="#1F4E3D" opacity="0.78"/>' +
-            '<circle class="cook-bubble-2" cx="126" cy="162" r="5.2" fill="#1F4E3D" opacity="0.82"/>' +
-            '<circle class="cook-bubble-3" cx="164" cy="158" r="4.5" fill="#1F4E3D" opacity="0.78"/>' +
-          '</g>' +
-          '<!-- Pot rim highlight -->' +
           '<path d="M32 54 H220" stroke="#1C211E" stroke-width="3.8" stroke-linecap="round"/>' +
-          '<!-- Side water level callout (cleanly outside pot outline) -->' +
           '<g class="pot-level-line" style="transform: translateY(' + waterY + 'px);">' +
             '<line x1="216" y1="0" x2="238" y2="0" stroke="#1F4E3D" stroke-width="1.8" stroke-dasharray="3 3"/>' +
             '<circle cx="216" cy="0" r="3.2" fill="#1F4E3D"/>' +
-            '<rect x="240" y="-18" width="118" height="36" rx="9" fill="#1F4E3D"/>' +
-            '<text class="pot-level-text-top" x="299" y="-2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF"></text>' +
-            '<text class="pot-level-text-sub" x="299" y="11" text-anchor="middle" font-size="9.5" font-weight="500" fill="#D5E4DC"></text>' +
+            '<rect x="240" y="-18" width="136" height="36" rx="9" fill="#1F4E3D"/>' +
+            '<text class="pot-level-text-top" x="308" y="-2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF"></text>' +
+            '<text class="pot-level-text-sub" x="308" y="11" text-anchor="middle" font-size="9.5" font-weight="500" fill="#D5E4DC"></text>' +
           '</g>' +
-          '<!-- Distinct Rice Bed side callout -->' +
           '<g class="pot-rice-callout" style="transform: translateY(' + Math.round(riceY + riceHeight / 2) + 'px);">' +
             '<line x1="216" y1="0" x2="238" y2="0" stroke="#C89B3C" stroke-width="1.8" stroke-dasharray="3 3"/>' +
             '<circle cx="216" cy="0" r="3" fill="#C89B3C"/>' +
@@ -191,6 +197,9 @@
     const riceLabel = svg.querySelector(".pot-rice-label-text");
     const steamGroup = svg.querySelector(".pot-steam-group");
     const bubblesGroup = svg.querySelector(".pot-bubbles-group");
+    const b1 = svg.querySelector(".cook-bubble-1");
+    const b2 = svg.querySelector(".cook-bubble-2");
+    const b3 = svg.querySelector(".cook-bubble-3");
 
     waterRect.setAttribute("y", String(waterY));
     waterRect.setAttribute("height", String(waterTotalHeight));
@@ -204,13 +213,23 @@
       riceSurface.setAttribute("y1", String(riceY));
       riceSurface.setAttribute("y2", String(riceY));
     }
-    levelGroup.style.transform = "translateY(" + waterY + "px)";
+    if (b1) b1.setAttribute("cy", String(bubbleY1));
+    if (b2) b2.setAttribute("cy", String(bubbleY2));
+    if (b3) b3.setAttribute("cy", String(bubbleY3));
+
+    const waterBadgeY = Math.max(potTopY + 14, waterY);
+    levelGroup.style.transform = "translateY(" + waterBadgeY + "px)";
     if (levelTop) levelTop.textContent = calc.waterCups + " cups water";
     if (levelSub) levelSub.textContent = calc.waterMl + " ml";
 
-    const riceMidY = Math.max(waterY + 34, Math.min(potBottomY - 12, Math.round(riceY + riceHeight / 2)));
+    const riceMidY = Math.max(waterBadgeY + 34, Math.min(potBottomY - 12, Math.round(riceY + riceHeight / 2)));
     if (riceCallout) riceCallout.style.transform = "translateY(" + riceMidY + "px)";
     if (riceLabel) riceLabel.textContent = cups + (cups === 1 ? " cup rice" : " cups rice");
+
+    svg.setAttribute(
+      "aria-label",
+      "Cooking pot with " + cups + (cups === 1 ? " cup" : " cups") + " dry rice and " + calc.waterCups + " cups (" + calc.waterMl + " ml) water" + (isBoiling ? ", simmering" : "")
+    );
 
     steamGroup.style.display = isBoiling ? "block" : "none";
     bubblesGroup.style.display = isBoiling ? "block" : "none";
@@ -293,15 +312,18 @@
     }
   }
 
-  function renderCookClip(containerElement, dishId) {
+  function renderCookClip(containerElement, dishId, options) {
     if (!containerElement) return;
     clearCookClipTimer(containerElement);
     global.cancelSpeech();
 
+    const opts = options || {};
     const dishes = (global.RICEMILL_DATA && global.RICEMILL_DATA.dishes) || {};
+    const mediaFiles = (global.RICEMILL_DATA && global.RICEMILL_DATA.mediaFiles) || {};
     const dish = dishes[dishId] || dishes.sinangag;
     if (!dish) return;
 
+    const dishPhoto = dish.photo || mediaFiles["dish-" + dish.id] || ("assets/img/dishes/" + dish.id + ".jpg");
     const steps = dish.steps;
     let totalSeconds = 0;
     const stepStartTimes = [];
@@ -316,7 +338,8 @@
       currentStepIdx: 0,
       autoVoice: false,
       finished: false,
-      lastSpokenStep: -1
+      lastSpokenStep: -1,
+      lastRenderedSubKey: ""
     };
 
     let stepsListHTML = "";
@@ -324,22 +347,28 @@
       stepsListHTML +=
         '<li>' +
           '<button type="button" class="clip-step-btn' + (i === 0 ? ' active' : '') + '" data-step-idx="' + i + '"' + (i === 0 ? ' aria-current="step"' : '') + '>' +
-            '<span><strong>' + (i + 1) + '. ' + steps[i].title + ' (' + steps[i].seconds + 's):</strong> ' + steps[i].text + '</span>' +
+            '<span class="clip-step-num">' + (i + 1) + '</span>' +
+            '<span class="clip-step-copy"><strong>' + steps[i].title + '</strong> <span class="clip-step-dur">(' + steps[i].seconds + 's)</span> &mdash; ' + steps[i].text + '</span>' +
           '</button>' +
         '</li>';
     }
 
+    const stageCropClasses = ["step-crop-0", "step-crop-1", "step-crop-2", "step-crop-3", "step-crop-4"];
+
     containerElement.innerHTML =
       '<div class="cook-clip-wrapper">' +
-        '<div class="clip-dish-photo-slot"></div>' +
-        '<div class="player-frame" data-media="Sample visual - will be replaced with real overhead recipe video of ' + dish.name + '">' +
+        '<div class="player-frame">' +
           '<div class="player-titlebar">' +
-            '<strong>' + dish.name + ' (' + dish.varietyName + ')</strong>' +
-            '<span>Interactive Step-by-Step Recipe Clip</span>' +
+            '<strong>' + dish.name + ' &middot; ' + dish.varietyName + '</strong>' +
+            '<span>Voice-Guided 5-Step Walkthrough</span>' +
           '</div>' +
-          '<div class="player-aspect">' +
-            '<div class="video-duration-badge">' + global.formatSeconds(totalSeconds) + '</div>' +
-            '<div class="player-scene-stage"></div>' +
+          '<div class="player-aspect player-photo-stage">' +
+            '<img class="player-stage-photo step-crop-0" src="' + dishPhoto + '" alt="' + dish.name + ' prepared with ' + dish.varietyName + '" loading="eager" decoding="async">' +
+            '<div class="player-stage-scrim" aria-hidden="true"></div>' +
+            '<div class="player-stage-top">' +
+              '<span class="player-step-pill">Step 1 of ' + steps.length + ' &middot; ' + steps[0].title + '</span>' +
+              '<span class="video-duration-badge player-dur-inline">' + global.formatSeconds(totalSeconds) + '</span>' +
+            '</div>' +
             '<div class="player-subtitles" aria-live="polite"></div>' +
           '</div>' +
           '<div class="player-controls">' +
@@ -349,21 +378,14 @@
               '<div class="clip-progress-rail"><div class="clip-progress-fill"></div></div>' +
             '</div>' +
             '<span class="clip-time-label">0:00 / ' + global.formatSeconds(totalSeconds) + '</span>' +
-            '<button type="button" class="clip-voice-btn">Auto Voice: Off</button>' +
+            '<button type="button" class="clip-voice-btn" aria-pressed="false">Auto Voice: Off</button>' +
           '</div>' +
         '</div>' +
         '<ol class="clip-steps-list">' + stepsListHTML + '</ol>' +
       '</div>';
 
-    const photoSlot = containerElement.querySelector(".clip-dish-photo-slot");
-    photoSlot.appendChild(global.makeVisual("dish", {
-      dishId: dish.id,
-      ratio: "16x9",
-      mediaKey: "dish-" + dish.id,
-      mediaNote: "Sample visual - will be replaced with overhead finished dish photo of " + dish.name
-    }));
-
-    const sceneStage = containerElement.querySelector(".player-scene-stage");
+    const stagePhoto = containerElement.querySelector(".player-stage-photo");
+    const stepPill = containerElement.querySelector(".player-step-pill");
     const subtitleBox = containerElement.querySelector(".player-subtitles");
     const playBtn = containerElement.querySelector(".clip-play-btn");
     const restartBtn = containerElement.querySelector(".clip-restart-btn");
@@ -387,17 +409,30 @@
       state.currentStepIdx = idx;
       const stepObj = steps[idx];
 
-      if (stepChanged) {
-        sceneStage.innerHTML = getSceneSVG(stepObj.scene);
+      if (stepChanged && stagePhoto) {
+        for (let c = 0; c < stageCropClasses.length; c++) {
+          stagePhoto.classList.remove(stageCropClasses[c]);
+        }
+        stagePhoto.classList.add(stageCropClasses[idx % stageCropClasses.length]);
       }
 
-      if (state.finished) {
-        subtitleBox.innerHTML = "<strong>Finished:</strong> " + dish.name + " is ready to serve.";
-        playBtn.textContent = "Replay";
-      } else {
-        subtitleBox.innerHTML = "<strong>Step " + (idx + 1) + " - " + stepObj.title + ":</strong> " + stepObj.text;
-        playBtn.textContent = state.playing ? "Pause" : "Play";
+      if (stepPill) {
+        stepPill.textContent = state.finished
+          ? "Complete · Ready to Serve"
+          : "Step " + (idx + 1) + " of " + steps.length + " · " + stepObj.title;
       }
+
+      const nextSubKey = state.finished ? "done" : ("step-" + idx);
+      if (nextSubKey !== state.lastRenderedSubKey) {
+        state.lastRenderedSubKey = nextSubKey;
+        if (state.finished) {
+          subtitleBox.innerHTML = "<strong>Finished:</strong> " + dish.name + " is ready to serve.";
+        } else {
+          subtitleBox.innerHTML = "<strong>Step " + (idx + 1) + " &mdash; " + stepObj.title + ":</strong> " + stepObj.text;
+        }
+      }
+
+      playBtn.textContent = state.finished ? "Replay" : (state.playing ? "Pause" : "Play");
 
       const pct = global.clamp((state.elapsed / totalSeconds) * 100, 0, 100);
       progressFill.style.width = pct.toFixed(1) + "%";
@@ -485,6 +520,7 @@
       state.autoVoice = !state.autoVoice;
       voiceBtn.textContent = state.autoVoice ? "Auto Voice: On" : "Auto Voice: Off";
       voiceBtn.classList.toggle("btn-active", state.autoVoice);
+      voiceBtn.setAttribute("aria-pressed", state.autoVoice ? "true" : "false");
       if (!state.autoVoice) {
         global.cancelSpeech();
       } else if (state.playing) {
@@ -568,12 +604,12 @@
     const placeBtn = document.getElementById("place-order-btn");
 
     if (countEl) countEl.textContent = String(summary.count || 0);
-    if (subtotalEl) subtotalEl.textContent = "PHP " + (summary.subtotal || 0);
+    if (subtotalEl) subtotalEl.textContent = formatPeso(summary.subtotal || 0);
     if (placeBtn) placeBtn.disabled = !summary.items || summary.items.length === 0;
 
     if (!container) return;
     if (!summary.items || summary.items.length === 0) {
-      container.innerHTML = '<p class="cart-empty-msg">Your cart is empty. Add a rice sack from the Shop to place an order.</p>';
+      container.innerHTML = '<p class="cart-empty-msg">Your cart is empty. Add a 25 kg or 50 kg rice sack from the <a href="shop.php" class="cart-empty-link">Shop</a> to place an order.</p>';
       return;
     }
 
@@ -584,7 +620,7 @@
         '<div class="cart-item-row">' +
           '<div class="cart-item-head">' +
             '<strong>' + item.productName + ' (' + item.sizeKg + ' kg)</strong>' +
-            '<span class="tabular-nums">PHP ' + item.lineTotal + '</span>' +
+            '<span class="tabular-nums">' + formatPeso(item.lineTotal) + '</span>' +
           '</div>' +
           '<div class="cart-item-actions">' +
             '<div class="inline-controls">' +
@@ -658,6 +694,7 @@
     document.body.classList.toggle("modal-open", open);
 
     if (open) {
+      if (typeof global.toggleChatWidget === "function") global.toggleChatWidget(false);
       activateOverlayFocus(drawer, document.getElementById("cart-close-btn"));
     } else {
       releaseOverlayFocus(drawer);
@@ -759,7 +796,12 @@
   function openKitchenClipModal(dishId) {
     const modal = document.getElementById("kitchen-clip-modal");
     const body = document.getElementById("kitchen-modal-clip-body");
+    const titleEl = document.getElementById("kitchen-modal-title");
     if (!modal || !body) return;
+    if (typeof global.toggleChatWidget === "function") global.toggleChatWidget(false);
+    const dishes = (global.RICEMILL_DATA && global.RICEMILL_DATA.dishes) || {};
+    const dish = dishes[dishId];
+    if (titleEl && dish) titleEl.textContent = dish.name + " · Recipe Walkthrough";
     modal.removeAttribute("data-closing");
     renderCookClip(body, dishId);
     if (!modal.open && typeof modal.showModal === "function") {
@@ -875,6 +917,7 @@
   global.toggleMediaNotes = toggleMediaNotes;
   global.computeWater = computeWater;
   global.computeSackPrice = computeSackPrice;
+  global.formatPeso = formatPeso;
   global.renderPotSVG = renderPotSVG;
   global.clearCookClipTimer = clearCookClipTimer;
   global.renderCookClip = renderCookClip;

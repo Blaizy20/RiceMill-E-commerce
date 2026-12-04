@@ -186,6 +186,22 @@
     sendChatMessage(text);
   }
 
+  function prefillChatPrompt(text) {
+    if (!isOpen) toggleChatWidget(true);
+    const els = getEls();
+    if (!els.input) return;
+    els.input.value = String(text || "");
+    autoResizeInput(els.input);
+    setTimeout(function () {
+      if (!els.input) return;
+      els.input.focus();
+      try {
+        const len = els.input.value.length;
+        els.input.setSelectionRange(len, len);
+      } catch (e) {}
+    }, 240);
+  }
+
   function resetChatConversation() {
     const els = getEls();
     fetch("api/chat.php", {
@@ -243,5 +259,6 @@
   global.toggleChatWidget = toggleChatWidget;
   global.handleChatSubmit = handleChatSubmit;
   global.askQuickPrompt = askQuickPrompt;
+  global.prefillChatPrompt = prefillChatPrompt;
   global.resetChatConversation = resetChatConversation;
 })(window);
