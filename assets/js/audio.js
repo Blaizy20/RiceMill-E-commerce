@@ -69,6 +69,7 @@
     if (btn) {
       btn.textContent = soundMuted ? "Sound: Off" : "Sound: On";
       btn.classList.toggle("btn-active", !soundMuted);
+      btn.setAttribute("aria-pressed", soundMuted ? "false" : "true");
     }
 
     if (soundMuted) {

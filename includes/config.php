@@ -134,6 +134,7 @@ $RATIOS = [
 ];
 
 $TEXTURE_ADJUST = [
+    'Firm' => -0.1,
     'Fluffy' => 0,
     'Soft' => 0.15,
     'Sticky' => -0.1,

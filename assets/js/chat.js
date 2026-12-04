@@ -2,6 +2,8 @@
 (function (global) {
   let isOpen = false;
   let isSending = false;
+  let clearConfirmTimer = null;
+  let clearConfirmArmed = false;
 
   const SUPPORTS_FIELD_SIZING =
     typeof window !== "undefined" &&
@@ -52,7 +54,7 @@
     return avatar;
   }
 
-  function appendMessage(role, text, actions) {
+  function appendMessage(role, text, actions, retryText) {
     const els = getEls();
     if (!els.messages) return null;
 
@@ -71,6 +73,21 @@
       const p = document.createElement("p");
       p.textContent = lines[i];
       bubble.appendChild(p);
+    }
+
+    if (role !== "user" && retryText) {
+      const retryWrap = document.createElement("div");
+      retryWrap.className = "chat-actions-row";
+      const retryBtn = document.createElement("button");
+      retryBtn.type = "button";
+      retryBtn.className = "chat-retry-btn";
+      retryBtn.textContent = "Retry";
+      retryBtn.addEventListener("click", function () {
+        if (row.parentNode) row.parentNode.removeChild(row);
+        sendChatMessage(retryText);
+      });
+      retryWrap.appendChild(retryBtn);
+      bubble.appendChild(retryWrap);
     }
 
     if (role !== "user" && Array.isArray(actions) && actions.length > 0) {
@@ -121,7 +138,11 @@
         scrollMessagesToBottom();
       }, 220);
     } else {
+      const focusInside = els.panel.contains(document.activeElement);
       els.panel.setAttribute("inert", "");
+      if (focusInside && els.launcher) {
+        els.launcher.focus();
+      }
     }
   }
 
@@ -160,12 +181,17 @@
           }
           appendMessage("bot", data.reply, data.actions || []);
         } else {
-          appendMessage("bot", (data && data.error) || "I could not answer right now. Please try again in a moment.");
+          appendMessage(
+            "bot",
+            (data && data.error) || "I could not answer right now. Please try again in a moment.",
+            [],
+            text
+          );
         }
       })
       .catch(function () {
         if (typingRow && typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
-        appendMessage("bot", "Connection interrupted. Please try sending your question again.");
+        appendMessage("bot", "Connection interrupted. Please try sending your question again.", [], text);
       })
       .finally(function () {
         isSending = false;
@@ -202,7 +228,33 @@
     }, 240);
   }
 
+  function disarmClearConfirm() {
+    clearConfirmArmed = false;
+    if (clearConfirmTimer) {
+      clearTimeout(clearConfirmTimer);
+      clearConfirmTimer = null;
+    }
+    const clearBtn = document.querySelector(".chat-header-actions .chat-icon-btn[onclick*='resetChatConversation']");
+    if (clearBtn) {
+      clearBtn.textContent = "Clear";
+      clearBtn.classList.remove("is-confirming");
+    }
+  }
+
   function resetChatConversation() {
+    const clearBtn = document.querySelector(".chat-header-actions .chat-icon-btn[onclick*='resetChatConversation']");
+    if (!clearConfirmArmed) {
+      clearConfirmArmed = true;
+      if (clearBtn) {
+        clearBtn.textContent = "Confirm?";
+        clearBtn.classList.add("is-confirming");
+      }
+      if (clearConfirmTimer) clearTimeout(clearConfirmTimer);
+      clearConfirmTimer = setTimeout(disarmClearConfirm, 4000);
+      return;
+    }
+    disarmClearConfirm();
+
     const els = getEls();
     fetch("api/chat.php", {
       method: "POST",
@@ -250,9 +302,10 @@
 
   window.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && isOpen) {
+      if (document.querySelector("dialog[open]") || document.querySelector("#cart-drawer.open")) {
+        return;
+      }
       toggleChatWidget(false);
-      const els = getEls();
-      if (els.launcher) els.launcher.focus();
     }
   });
 

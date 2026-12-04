@@ -542,6 +542,32 @@
   color: #FFFFFF;
 }
 
+.clip-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-gray);
+}
+
+.clip-load-guide-btn {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(31, 78, 61, 0.24);
+  font-weight: 600;
+  font-size: 0.86rem;
+  padding: 0.5rem 1.05rem;
+  min-height: 40px;
+}
+
+.clip-load-guide-btn:hover:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #FFFFFF;
+}
+
 /* FLYING GRAIN ANIMATION */
 .flying-grain {
   position: fixed;
@@ -1089,6 +1115,29 @@
   color: var(--text-black);
 }
 
+.chat-retry-btn {
+  padding: 0.3rem 0.78rem;
+  min-height: 32px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.chat-retry-btn:hover:not(:disabled) {
+  background: var(--accent-fill);
+  color: #FFFFFF;
+}
+
+.chat-icon-btn.is-confirming {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #14241D;
+  font-weight: 700;
+}
+
 .chat-quick-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1155,12 +1204,25 @@
   flex-shrink: 0;
 }
 
-@media (max-width: 520px) {
-  .chat-shell {
-    right: 0.75rem;
-    bottom: 0.75rem;
+@media (max-width: 780px) {
+  .chat-shell:not(.is-open) {
+    width: 50px;
+    height: 50px;
+    right: 0.85rem;
+    bottom: 0.85rem;
   }
 
+  .chat-shell:not(.is-open) .chat-launcher-btn {
+    padding: 0;
+    justify-content: center;
+  }
+
+  .chat-shell:not(.is-open) .chat-launcher-text {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
   .chat-shell.is-open {
     right: 0.5rem;
     bottom: 0.5rem;

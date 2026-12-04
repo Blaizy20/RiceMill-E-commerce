@@ -957,6 +957,109 @@
   padding-top: 0.5rem;
 }
 
+/* RICE KITCHEN STUDIO */
+.kitchen-page-container {
+  padding-top: 2.25rem;
+  padding-bottom: 3.5rem;
+}
+
+.kitchen-page-header {
+  margin-bottom: 1.5rem;
+}
+
+.kitchen-page-header .section-sub {
+  margin-bottom: 0;
+}
+
+.kitchen-studio-section {
+  padding-top: 0;
+  padding-bottom: 2.5rem;
+  border-top: none;
+}
+
+.kitchen-variety-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+}
+
+.kitchen-sync-dish-link {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.25rem 0;
+  min-height: 32px;
+}
+
+.kitchen-sync-dish-link:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transform: none;
+  box-shadow: none;
+}
+
+.kitchen-measure-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+  flex-wrap: wrap;
+}
+
+.kitchen-measure-row .control-group {
+  margin-bottom: 0.9rem;
+}
+
+.kitchen-unit-toggle .segmented-btn {
+  padding: 0.36rem 0.72rem;
+  min-height: 36px;
+  font-size: 0.8rem;
+}
+
+.kitchen-ratio-note {
+  margin-top: -0.55rem;
+  margin-bottom: 1rem;
+  line-height: 1.45;
+}
+
+.pot-header-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pot-sound-btn {
+  padding: 0.28rem 0.72rem;
+  min-height: 32px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-gray);
+  color: var(--text-muted);
+}
+
+.pot-sound-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.pot-sound-btn.btn-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .pot-stage-header {
   display: flex;
   align-items: center;
@@ -1156,13 +1259,41 @@
 }
 
 .kitchen-result-panel {
-  display: none;
   margin-top: 1rem;
   border-top: 1px solid var(--border-gray);
   padding-top: 1rem;
 }
 
-/* SINGLE-ROW DISH FILTER BAR */
+.kitchen-result-panel[hidden],
+.pot-progress-wrap[hidden] {
+  display: none;
+}
+
+/* SINGLE-ROW DISH FILTER BAR WITH SCROLL-DRIVEN EDGE FADES */
+@property --filter-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --filter-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes revealFilterFadeStart {
+  to {
+    --filter-fade-start: 2.25rem;
+  }
+}
+
+@keyframes hideFilterFadeEnd {
+  from {
+    --filter-fade-end: 2.25rem;
+  }
+}
+
 .kitchen-filter-bar {
   display: flex;
   flex-wrap: nowrap;
@@ -1171,8 +1302,16 @@
   overflow-x: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.15rem;
   padding-bottom: 0.15rem;
+  scroll-padding-inline: 2.25rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--filter-fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--filter-fade-end) 100% no-repeat no-clip;
+  animation: revealFilterFadeStart linear both, hideFilterFadeEnd linear both;
+  animation-timeline: scroll(self inline);
+  animation-range: 0 2.25rem, calc(100% - 2.25rem) 100%;
 }
 
 .kitchen-filter-bar::-webkit-scrollbar {
@@ -1181,7 +1320,7 @@
 
 .kitchen-filter-bar button {
   padding: 8px 12px;
-  min-height: 36px;
+  min-height: 38px;
   font-size: 0.84rem;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1189,7 +1328,84 @@
   font-weight: 500;
 }
 
+.kitchen-filter-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+  padding: 0.65rem 1rem;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.kitchen-filter-status[hidden] {
+  display: none;
+}
+
+.kitchen-filter-reset-btn {
+  border: 1px solid rgba(31, 78, 61, 0.25);
+  background: #FFFFFF;
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 0.32rem 0.85rem;
+  min-height: 34px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.kitchen-filter-reset-btn:hover:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #FFFFFF;
+}
+
 /* EQUAL-HEIGHT DISH & GRAIN PAIRING CARDS */
+.dish-card[hidden] {
+  display: none;
+}
+
+.dish-card-media-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  min-height: 0;
+}
+
+.dish-card-media-trigger:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: transparent;
+  border-color: transparent;
+}
+
+.dish-card-title-btn {
+  display: inline-block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-black);
+  font: inherit;
+  text-align: left;
+  min-height: 0;
+  border-radius: 4px;
+}
+
+.dish-card-title-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+  transform: none;
+  box-shadow: none;
+}
 .dish-card {
   display: flex;
   flex-direction: column;
@@ -1255,9 +1471,19 @@
 }
 
 .dish-clip-btn {
-  padding: 0.52rem 1.15rem;
+  padding: 0.5rem 1.1rem;
   min-height: 40px;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(31, 78, 61, 0.22);
+}
+
+.dish-clip-btn:hover:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #FFFFFF;
 }
 
 .dish-shop-link {
@@ -2289,10 +2515,26 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .calc-summary-band,
+  .calc-summary-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem 0.5rem;
+    text-align: center;
+  }
+
+  .calc-metric-water {
+    grid-column: 1 / -1;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border-gray);
+  }
+
   .kitchen-preview-metrics {
     grid-template-columns: 1fr;
     text-align: left;
+  }
+
+  .kitchen-filter-bar button {
+    min-height: 44px;
+    padding: 8px 14px;
   }
 
   .kitchen-feature-inner {

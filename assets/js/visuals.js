@@ -670,6 +670,11 @@
     else svgMarkup = buildGrainsSVG(opts);
 
     slot.innerHTML = svgMarkup;
+    const fallbackSvgEl = slot.querySelector("svg.scene-svg");
+    if (fallbackSvgEl) {
+      fallbackSvgEl.setAttribute("aria-hidden", "true");
+      fallbackSvgEl.setAttribute("focusable", "false");
+    }
 
     const mediaMap = (global.RICEMILL_DATA && global.RICEMILL_DATA.mediaFiles) || {};
     const resolvedSrc = opts.src || (opts.mediaKey && mediaMap[opts.mediaKey] ? mediaMap[opts.mediaKey] : "");

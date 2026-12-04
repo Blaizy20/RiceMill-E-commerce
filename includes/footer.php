@@ -86,6 +86,7 @@ $clientBootstrap = array_merge([
       type="button"
       id="mill-chat-launcher"
       class="chat-launcher-btn"
+      aria-label="Ask Butil"
       aria-expanded="false"
       aria-controls="mill-chat-panel"
       onclick="toggleChatWidget(true)">

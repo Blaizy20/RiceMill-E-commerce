@@ -79,24 +79,27 @@
     }
   });
 
-  /* WATER RATIO CALCULATOR */
-  function computeWater(productId, cups, texture) {
+  /* WATER RATIO CALCULATOR (supports 180 ml Filipino takal & 240 ml US cup, dynamic cook time) */
+  function computeWater(productId, cups, texture, cupMlOverride) {
     const data = global.RICEMILL_DATA || {};
     const ratios = data.ratios || {};
-    const texAdj = data.textureAdjust || { Fluffy: 0, Soft: 0.15, Sticky: -0.1 };
-    const cupMl = data.cupMl || 240;
+    const texAdj = data.textureAdjust || { Firm: -0.1, Fluffy: 0, Soft: 0.15, Sticky: -0.1 };
+    const cupMl = Number(cupMlOverride) === 180 ? 180 : (Number(cupMlOverride) || data.cupMl || 240);
 
     const baseObj = ratios[productId] || ratios.super_sinandomeng || { ratio: 1.25, cookMinutes: 18 };
     const adj = typeof texAdj[texture] === "number" ? texAdj[texture] : 0;
     const ratio = Number((baseObj.ratio + adj).toFixed(2));
     const waterCups = Number((cups * ratio).toFixed(2));
     const waterMl = Math.round(waterCups * cupMl);
-    const minutes = baseObj.cookMinutes;
+    const batchDelta = Math.round((cups - 2) * 1.25);
+    const texDelta = texture === "Soft" ? 2 : (texture === "Firm" ? -1 : 0);
+    const minutes = global.clamp(baseObj.cookMinutes + batchDelta + texDelta, 14, 34);
 
     return {
       ratio: ratio,
       waterCups: waterCups,
       waterMl: waterMl,
+      cupMl: cupMl,
       minutes: minutes
     };
   }
@@ -174,13 +177,13 @@
             '<line x1="216" y1="0" x2="238" y2="0" stroke="#1F4E3D" stroke-width="1.8" stroke-dasharray="3 3"/>' +
             '<circle cx="216" cy="0" r="3.2" fill="#1F4E3D"/>' +
             '<rect x="240" y="-18" width="136" height="36" rx="9" fill="#1F4E3D"/>' +
-            '<text class="pot-level-text-top" x="308" y="-2" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFFFFF"></text>' +
-            '<text class="pot-level-text-sub" x="308" y="11" text-anchor="middle" font-size="9.5" font-weight="500" fill="#D5E4DC"></text>' +
+            '<text class="pot-level-text-top" x="308" y="-2" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FFFFFF"></text>' +
+            '<text class="pot-level-text-sub" x="308" y="12" text-anchor="middle" font-size="10.5" font-weight="500" fill="#D5E4DC"></text>' +
           '</g>' +
           '<g class="pot-rice-callout" style="transform: translateY(' + Math.round(riceY + riceHeight / 2) + 'px);">' +
             '<line x1="216" y1="0" x2="238" y2="0" stroke="#C89B3C" stroke-width="1.8" stroke-dasharray="3 3"/>' +
             '<circle cx="216" cy="0" r="3" fill="#C89B3C"/>' +
-            '<text class="pot-rice-label-text" x="244" y="4" font-size="11" font-weight="600" fill="#5A635C"></text>' +
+            '<text class="pot-rice-label-text" x="244" y="4" font-size="11.5" font-weight="600" fill="#5A635C"></text>' +
           '</g>' +
         '</svg>';
       svg = container.querySelector("svg.shared-pot-svg");
@@ -355,6 +358,13 @@
 
     const stageCropClasses = ["step-crop-0", "step-crop-1", "step-crop-2", "step-crop-3", "step-crop-4"];
 
+    const modalFooterHTML = opts.showModalActions
+      ? '<div class="clip-modal-actions">' +
+          '<button type="button" class="btn-pill clip-load-guide-btn">Load ' + dish.varietyName + ' in Calculator</button>' +
+          '<a href="shop.php?variety=' + encodeURIComponent(dish.productId) + '" class="dish-shop-link clip-shop-grain-link">Shop ' + dish.varietyName + ' <span aria-hidden="true">&rarr;</span></a>' +
+        '</div>'
+      : '';
+
     containerElement.innerHTML =
       '<div class="cook-clip-wrapper">' +
         '<div class="player-frame">' +
@@ -378,10 +388,11 @@
               '<div class="clip-progress-rail"><div class="clip-progress-fill"></div></div>' +
             '</div>' +
             '<span class="clip-time-label">0:00 / ' + global.formatSeconds(totalSeconds) + '</span>' +
-            '<button type="button" class="clip-voice-btn" aria-pressed="false">Auto Voice: Off</button>' +
+            '<button type="button" class="clip-voice-btn" aria-pressed="false">' + (global.speechSupported ? 'Auto Voice: Off' : 'Voice Unavailable') + '</button>' +
           '</div>' +
         '</div>' +
         '<ol class="clip-steps-list">' + stepsListHTML + '</ol>' +
+        modalFooterHTML +
       '</div>';
 
     const stagePhoto = containerElement.querySelector(".player-stage-photo");
@@ -515,7 +526,13 @@
       startInterval();
     };
 
+    if (!global.speechSupported && voiceBtn) {
+      voiceBtn.disabled = true;
+      voiceBtn.title = "Speech synthesis is not supported in this browser";
+    }
+
     voiceBtn.onclick = function () {
+      if (!global.speechSupported) return;
       global.playClick();
       state.autoVoice = !state.autoVoice;
       voiceBtn.textContent = state.autoVoice ? "Auto Voice: On" : "Auto Voice: Off";
@@ -529,13 +546,33 @@
       }
     };
 
-    progressBar.onclick = function (e) {
-      global.playClick();
+    function seekFromClientX(clientX) {
       const rect = progressBar.getBoundingClientRect();
-      const clickRatio = global.clamp((e.clientX - rect.left) / rect.width, 0, 0.99);
-      const targetTime = clickRatio * totalSeconds;
-      seekToStep(computeStepFromElapsed(targetTime));
-    };
+      if (rect.width <= 0) return;
+      const ratio = global.clamp((clientX - rect.left) / rect.width, 0, 0.999);
+      state.elapsed = Number((ratio * totalSeconds).toFixed(2));
+      state.finished = false;
+      state.lastSpokenStep = -1;
+      updateUI(false);
+    }
+
+    let draggingSeek = false;
+    progressBar.addEventListener("pointerdown", function (e) {
+      draggingSeek = true;
+      if (typeof progressBar.setPointerCapture === "function") {
+        try { progressBar.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+      global.playClick();
+      seekFromClientX(e.clientX);
+    });
+
+    progressBar.addEventListener("pointermove", function (e) {
+      if (!draggingSeek) return;
+      seekFromClientX(e.clientX);
+    });
+
+    progressBar.addEventListener("pointerup", function () { draggingSeek = false; });
+    progressBar.addEventListener("pointercancel", function () { draggingSeek = false; });
 
     progressBar.addEventListener("keydown", function (e) {
       if (e.key === "ArrowRight" || e.key === "ArrowUp") {
@@ -550,8 +587,22 @@
       } else if (e.key === "End") {
         e.preventDefault();
         seekToStep(steps.length - 1);
+      } else if (e.key === " " || e.key === "Spacebar") {
+        e.preventDefault();
+        playBtn.click();
       }
     });
+
+    const loadGuideBtn = containerElement.querySelector(".clip-load-guide-btn");
+    if (loadGuideBtn) {
+      loadGuideBtn.onclick = function () {
+        global.playClick();
+        if (typeof global.loadVarietyInKitchen === "function") {
+          global.loadVarietyInKitchen(dish.productId);
+        }
+        closeKitchenClipModal();
+      };
+    }
 
     for (let i = 0; i < stepBtns.length; i++) {
       stepBtns[i].onclick = function () {
@@ -803,7 +854,7 @@
     const dish = dishes[dishId];
     if (titleEl && dish) titleEl.textContent = dish.name + " · Recipe Walkthrough";
     modal.removeAttribute("data-closing");
-    renderCookClip(body, dishId);
+    renderCookClip(body, dishId, { showModalActions: true });
     if (!modal.open && typeof modal.showModal === "function") {
       modal.showModal();
     }

@@ -518,6 +518,17 @@ body.show-media-notes [data-media]::before {
   padding-top: 0;
 }
 
+[hidden]:not([hidden="until-found"]) {
+  display: none !important;
+}
+
+.page-title {
+  font-size: clamp(2rem, 3.2vw, 2.55rem);
+  line-height: 1.15;
+  margin-bottom: 0.45rem;
+  color: var(--text-black);
+}
+
 .section-title {
   font-size: clamp(1.55rem, 2.5vw, 1.95rem);
   margin-bottom: 0.45rem;
@@ -1019,6 +1030,10 @@ body.show-media-notes [data-media]::before {
 }
 
 @media (max-width: 600px) {
+  .site-header {
+    position: static;
+  }
+
   .brand-title {
     font-size: 1.15rem;
   }
@@ -1029,16 +1044,23 @@ body.show-media-notes [data-media]::before {
   }
 
   .nav-btn {
-    padding: 0.4rem 0.68rem;
+    padding: 0.48rem 0.72rem;
     font-size: 0.86rem;
-    min-height: 38px;
+    min-height: 44px;
   }
 
   .nav-cart-pill {
     margin-left: auto;
-    padding: 0.4rem 0.9rem;
+    padding: 0.48rem 0.95rem;
     font-size: 0.86rem;
-    min-height: 38px;
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .btn-stepper {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -1112,6 +1134,17 @@ body.show-media-notes [data-media]::before {
   .sack-cta-btn,
   main.page-main {
     transition: opacity 150ms ease, background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .pot-water-rect,
+  .pot-level-line,
+  .pot-rice-rect,
+  .pot-progress-fill,
+  .dish-card,
+  .shop-card,
+  .player-stage-photo,
+  .compare-handle-knob {
+    transition: none !important;
   }
 
   .modal-dialog,
