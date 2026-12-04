@@ -16,7 +16,7 @@ data/ai-config.php
 .env.*.local
 
 # PHP / Composer / Logs
-vendor/
+/vendor/
 *.log
 php_errors.log
 
