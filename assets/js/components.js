@@ -120,9 +120,18 @@
     });
   }
 
-  /* SHARED ANIMATED POT SVG (live scaling across 1-10 cups & all textures, clipped bubbles) */
+  /* SHARED ANIMATED POT (upgrades to real-time 3D WebGL pot when supported, with 2D SVG fallback) */
   function renderPotSVG(container, calc, cups, isBoiling) {
     if (!container) return;
+
+    if (global.Pot3DStudio && typeof global.Pot3DStudio.render === "function") {
+      const rendered3D = global.Pot3DStudio.render(container, calc, cups, isBoiling);
+      if (rendered3D) return;
+    } else {
+      container._pendingPot3D = { calc: calc, cups: cups, isBoiling: Boolean(isBoiling) };
+      container.setAttribute("data-pot3d-pending", "1");
+    }
+
     const potTopY = 54;
     const potBottomY = 198;
     const maxInteriorHeight = potBottomY - potTopY - 10;

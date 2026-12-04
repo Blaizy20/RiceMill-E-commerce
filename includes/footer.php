@@ -174,6 +174,7 @@ $clientBootstrap = array_merge([
 
   <script src="<?= h(asset_url('assets/js/audio.js')) ?>"></script>
   <script src="<?= h(asset_url('assets/js/visuals.js')) ?>"></script>
+  <script type="module" src="<?= h(asset_url('assets/js/pot3d.js')) ?>"></script>
   <script src="<?= h(asset_url('assets/js/components.js')) ?>"></script>
   <script src="<?= h(asset_url('assets/js/home.js')) ?>"></script>
   <script src="<?= h(asset_url('assets/js/kitchen.js')) ?>"></script>

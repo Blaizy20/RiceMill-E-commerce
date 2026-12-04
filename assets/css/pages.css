@@ -1115,20 +1115,218 @@
 }
 
 .pot-stage-frame {
-  background: #F7F4EE;
+  background: radial-gradient(circle at 42% 46%, #FCF9F3 0%, #F4EFE4 100%);
   border-radius: 14px;
   padding: 1rem 1.25rem;
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  min-height: 290px;
+  min-height: 360px;
+  overflow: hidden;
+}
+
+.pot-stage-frame:has(.pot3d-mounted),
+.prod-water-pot-stage:has(.pot3d-mounted) {
+  padding: 0;
+  background: radial-gradient(circle at 42% 46%, #FCF9F3 0%, #F4EFE4 100%);
+  overflow: hidden;
 }
 
 .pot-stage-frame > div {
   width: 100%;
   display: flex;
+  align-items: center;
   justify-content: center;
+}
+
+.pot-stage-frame > .pot3d-mounted,
+.prod-water-pot-stage > .pot3d-mounted {
+  align-items: stretch;
+}
+
+/* INTERACTIVE 3D WEBGL COOKING POT STAGE */
+.pot3d-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  overflow: hidden;
+}
+
+.pot3d-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.pot3d-stage-compact {
+  min-height: 290px;
+}
+
+.pot3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.pot3d-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pot3d-water-line {
+  stroke: #1F4E3D;
+  stroke-width: 1.75;
+  stroke-dasharray: 3.5 3.5;
+}
+
+.pot3d-water-dot {
+  fill: #1F4E3D;
+  stroke: #FAF8F5;
+  stroke-width: 1.4;
+}
+
+.pot3d-rice-line {
+  stroke: #C89B3C;
+  stroke-width: 1.75;
+  stroke-dasharray: 3.5 3.5;
+}
+
+.pot3d-rice-dot {
+  fill: #C89B3C;
+  stroke: #FAF8F5;
+  stroke-width: 1.4;
+}
+
+.pot3d-callout {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  pointer-events: none;
+  will-change: transform;
+  font-variant-numeric: tabular-nums;
+}
+
+.pot3d-callout-water {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #1F4E3D;
+  color: #FFFFFF;
+  border-radius: 10px;
+  padding: 0.4rem 0.78rem;
+  min-width: 118px;
+  box-shadow: 0 8px 18px rgba(20, 36, 29, 0.2);
+}
+
+.pot3d-callout-water-main {
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pot3d-callout-water-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #D5E4DC;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.pot3d-callout-rice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(250, 248, 245, 0.92);
+  color: #1C211E;
+  border: 1px solid rgba(200, 155, 60, 0.45);
+  border-radius: 999px;
+  padding: 0.24rem 0.68rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+
+.pot3d-callout-rice::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #C89B3C;
+  flex-shrink: 0;
+}
+
+.pot3d-hint-bar {
+  position: absolute;
+  left: 0.85rem;
+  bottom: 0.75rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pot3d-drag-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  background: rgba(250, 248, 245, 0.84);
+  color: #4A554E;
+  border: 1px solid rgba(28, 33, 30, 0.1);
+  font-size: 0.74rem;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.pot3d-reset-view-btn {
+  padding: 0.26rem 0.68rem;
+  min-height: 28px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: #FFFFFF;
+  color: #1F4E3D;
+  border: 1px solid rgba(31, 78, 61, 0.28);
+}
+
+.pot3d-reset-view-btn:hover:not(:disabled) {
+  background: #1F4E3D;
+  border-color: #1F4E3D;
+  color: #FFFFFF;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .pot-stage-frame,
+  .pot3d-stage {
+    min-height: 310px;
+  }
+
+  .pot3d-stage-compact {
+    min-height: 265px;
+  }
+
+  .pot3d-callout-water {
+    min-width: 102px;
+    padding: 0.34rem 0.62rem;
+  }
+
+  .pot3d-callout-water-main {
+    font-size: 0.74rem;
+  }
 }
 
 .pot-stage-frame .shared-pot-svg {

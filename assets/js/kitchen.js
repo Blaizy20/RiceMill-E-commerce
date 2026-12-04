@@ -444,8 +444,15 @@
     filterKitchenDishes(activeDishFilter);
   }
 
+  function unmountKitchen() {
+    clearKitchenTimers();
+    if (global.Pot3DStudio && typeof global.Pot3DStudio.dispose === "function") {
+      global.Pot3DStudio.dispose(document.getElementById("kitchen-pot-holder"));
+    }
+  }
+
   global.RICEMILL_PAGES = global.RICEMILL_PAGES || {};
-  global.RICEMILL_PAGES.kitchen = { mount: mountKitchen, unmount: clearKitchenTimers };
+  global.RICEMILL_PAGES.kitchen = { mount: mountKitchen, unmount: unmountKitchen };
 
   global.changeKitchenCups = changeKitchenCups;
   global.setKitchenCupMl = setKitchenCupMl;

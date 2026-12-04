@@ -445,6 +445,9 @@
     if (clip && typeof global.clearCookClipTimer === "function") {
       global.clearCookClipTimer(clip);
     }
+    if (global.Pot3DStudio && typeof global.Pot3DStudio.dispose === "function") {
+      global.Pot3DStudio.dispose(document.getElementById("prod-mini-pot-holder"));
+    }
     const heroVid = document.getElementById("prod-hero-video");
     if (heroVid) {
       try { heroVid.pause(); } catch (e) {}
