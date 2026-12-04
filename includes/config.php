@@ -32,7 +32,7 @@ $MEDIA_FILES = [
     'stage-4' => 'media/journey-posters/stage-4.webp',
     'stage-5' => 'media/journey-posters/stage-5.webp',
     'stage-6' => 'media/journey-posters/stage-6.webp',
-    'stage-7' => '',
+    'stage-7' => 'media/journey-posters/stage-7.webp',
     'dish-sinangag' => '',
     'dish-arroz_caldo' => '',
     'dish-biko' => '',
@@ -325,6 +325,7 @@ $STAGE_CLIPS = [
     4 => ['url' => asset_url('media/journey-clips/stage-4.mp4'), 'poster' => asset_url('media/journey-posters/stage-4.webp'), 'duration' => 9.05],
     5 => ['url' => asset_url('media/journey-clips/stage-5.mp4'), 'poster' => asset_url('media/journey-posters/stage-5.webp'), 'duration' => 9.97],
     6 => ['url' => asset_url('media/journey-clips/stage-6.mp4'), 'poster' => asset_url('media/journey-posters/stage-6.webp'), 'duration' => 9.05],
+    7 => ['url' => asset_url('media/journey-clips/stage-7.mp4'), 'poster' => asset_url('media/journey-posters/stage-7.webp'), 'duration' => 9.92],
 ];
 
 function h(string $str): string

@@ -87,9 +87,9 @@ function get_default_store(): array
                 'status' => 'Collected',
             ],
             [
-                'media' => 'Hero & Journey 30fps Video Clips + Synced Audio (Stages 1-7)',
+                'media' => 'Hero & Journey 30fps Video Clips + Synced Audio (Stages 1-8)',
                 'type' => 'H.264/AAC MP4 Clips + WebP Posters',
-                'location' => 'Home Hero, Journey of a Grain Stages 1-7 & Product Origin Timeline',
+                'location' => 'Home Hero, Journey of a Grain Stages 1-8 & Product Origin Timeline',
                 'status' => 'Collected',
             ],
         ],

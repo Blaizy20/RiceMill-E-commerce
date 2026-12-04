@@ -7,8 +7,20 @@
     3: { url: "media/journey-clips/stage-3.mp4", poster: "media/journey-posters/stage-3.webp", duration: 9.8 },  // Pre-cleaning
     4: { url: "media/journey-clips/stage-4.mp4", poster: "media/journey-posters/stage-4.webp", duration: 9.05 }, // Hulling
     5: { url: "media/journey-clips/stage-5.mp4", poster: "media/journey-posters/stage-5.webp", duration: 9.97 }, // Milling & Polishing
-    6: { url: "media/journey-clips/stage-6.mp4", poster: "media/journey-posters/stage-6.webp", duration: 9.05 }  // Packaging
+    6: { url: "media/journey-clips/stage-6.mp4", poster: "media/journey-posters/stage-6.webp", duration: 9.05 }, // Packaging
+    7: { url: "media/journey-clips/stage-7.mp4", poster: "media/journey-posters/stage-7.webp", duration: 9.92 }  // Cooked Bowl
   };
+
+  const STAGE_SHORT_LABELS = [
+    "Field",
+    "Harvest",
+    "Drying",
+    "Pre-clean",
+    "Hulling",
+    "Milling",
+    "Packaging",
+    "Cooked Bowl"
+  ];
 
   function getStageClip(stageIdx) {
     const fromData = global.RICEMILL_DATA && global.RICEMILL_DATA.stageClips;
@@ -232,7 +244,8 @@
         sizeKg: 25,
         ratio: "4x3",
         mediaKey: "sack-" + varietyId,
-        label: varietyName + " sack"
+        label: varietyName + " sack",
+        eager: i < 3
       }));
     }
 
@@ -271,9 +284,11 @@
     if (!row || !stages.length) return;
     let html = "";
     for (let i = 0; i < stages.length; i++) {
+      const shortLabel = STAGE_SHORT_LABELS[i] || stages[i].title;
       html +=
         '<button type="button" class="stage-dot-btn' + (i === 0 ? ' active' : '') + '"' + (i === 0 ? ' aria-current="step"' : '') + ' onclick="goToStage(' + i + ')" aria-label="Go to Stage ' + (i + 1) + ': ' + stages[i].title + '">' +
-          (i + 1) +
+          '<span class="stage-dot-num tabular-nums">' + (i + 1) + '</span>' +
+          '<span class="stage-dot-label">' + shortLabel + '</span>' +
         '</button>';
     }
     row.innerHTML = html;
@@ -303,19 +318,13 @@
   function scrubToTimelinePercent(pct, syncScrollNow) {
     const stages = getStages();
     const stageCount = stages.length || 8;
-    const denomStages = Math.max(1, stageCount - 1);
     const clamped = global.clamp(Number(pct) || 0, 0, 100);
 
-    let stageIdx = 0;
-    let localRatio = 0;
-    if (clamped >= 99.5) {
-      stageIdx = stageCount - 1;
-      localRatio = 0;
-    } else {
-      const stageFloat = (clamped / 100) * denomStages;
-      stageIdx = Math.min(stageCount - 2, Math.floor(stageFloat));
-      localRatio = global.clamp(stageFloat - stageIdx, 0, 0.98);
-    }
+    const stageFloat = (clamped / 100) * stageCount;
+    const stageIdx = Math.min(stageCount - 1, Math.floor(stageFloat));
+    const localRatio = stageFloat >= stageCount
+      ? 0.98
+      : global.clamp(stageFloat - stageIdx, 0, 0.98);
 
     journeyScrubUntil = performance.now() + 450;
 
@@ -506,11 +515,6 @@
       }
     }
 
-    if (sticky) {
-      sticky.style.setProperty("--stage-bg-light", stage.bg);
-      sticky.style.setProperty("--stage-bg-dark", stage.bgDark || "#19211b");
-    }
-
     const dots = document.querySelectorAll("#journey-dots-row .stage-dot-btn");
     for (let i = 0; i < dots.length; i++) {
       const isCurrent = i === clampedIdx;
@@ -520,8 +524,7 @@
     }
 
     if (!skipSliderSync) {
-      const denomStages = Math.max(1, stages.length - 1);
-      const startPct = ((clampedIdx + (initialRatio || 0)) / denomStages) * 100;
+      const startPct = ((clampedIdx + (initialRatio || 0)) / Math.max(1, stages.length)) * 100;
       updateProgressBar(startPct, false);
     }
   }
@@ -621,10 +624,7 @@
       try { journeyVideo.currentTime = localProgress * journeyVideo.duration; } catch (e) {}
     }
 
-    const denomStages = Math.max(1, stageCount - 1);
-    const syncedPct = stageIdx >= stageCount - 1
-      ? 100
-      : ((stageIdx + localProgress) / denomStages) * 100;
+    const syncedPct = ((stageIdx + localProgress) / stageCount) * 100;
     updateProgressBar(syncedPct);
   }
 
@@ -645,7 +645,6 @@
     // Resume Journey smooth 30fps playback once scroll settles & keep bottom progress bar LIVE-SYNCED!
     const stages = getStages();
     const stageCount = stages.length || 8;
-    const denomStages = Math.max(1, stageCount - 1);
 
     if (journeyInView && !reduced && !isScrubbingBar && now >= journeyScrubUntil) {
       if (journeyShowingVideo && journeyVideo && journeyVideo.src) {
@@ -660,10 +659,9 @@
           ? journeyVideo.duration
           : (meta ? meta.duration : 9.5);
         const localRatio = global.clamp((journeyVideo.currentTime || 0) / dur, 0, 1);
-        const livePct = ((currentStageIndex + localRatio) / denomStages) * 100;
+        const livePct = ((currentStageIndex + localRatio) / stageCount) * 100;
         updateProgressBar(livePct);
       } else if (!journeyShowingVideo && currentStageIndex === stageCount - 1) {
-        // Stage 8 (Cooked Bowl SVG): hold at 100% for 6s then smoothly cycle back to Stage 1
         updateProgressBar(100);
         if (staticStageStart && now - staticStageStart > 6000) {
           setStage(0, 0);
@@ -710,10 +708,10 @@
     setStage(0, 0);
     handleScroll(false);
 
-    // Preload all 7 lightweight (~2MB) MP4 stage clips into RAM Blob URLs after initial page load
+    // Preload all 8 lightweight (~2MB) MP4 stage clips into RAM Blob URLs after initial page load
     function kickOffPreload() {
       if (!isHomeMounted || isReducedMotion()) return;
-      preloadClipsSequentially([0, 1, 2, 3, 4, 5, 6]);
+      preloadClipsSequentially([0, 1, 2, 3, 4, 5, 6, 7]);
     }
     if (document.readyState === "complete") {
       setTimeout(kickOffPreload, 150);

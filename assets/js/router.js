@@ -67,7 +67,7 @@
   }
 
   function updateActiveNav(pageName) {
-    const links = document.querySelectorAll(".site-header .nav-btn[data-nav-page]");
+    const links = document.querySelectorAll(".site-header .nav-btn[data-nav-page], .site-footer [data-nav-page]");
     for (let i = 0; i < links.length; i++) {
       const target = links[i].getAttribute("data-nav-page");
       const isMatch = (target === pageName) || (pageName === "product" && target === "shop");
@@ -88,35 +88,10 @@
   }
 
   function initScrollReveals() {
-    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const targets = document.querySelectorAll("#main-content .grid-3 > *, #main-content .grid-6 > *, #main-content .redirect-grid > *");
-    if (!targets.length) return;
-
-    if (reduced || !("IntersectionObserver" in window)) {
-      for (let i = 0; i < targets.length; i++) {
-        targets[i].classList.remove("reveal-item");
-        targets[i].classList.add("is-visible");
-      }
-      return;
-    }
-
-    const obs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add("is-visible");
-        obs.unobserve(entry.target);
-      });
-    }, { rootMargin: "40px 0px", threshold: 0.05 });
-
+    const targets = document.querySelectorAll("#main-content .grid-3 > *, #main-content .varieties-grid > *");
     for (let i = 0; i < targets.length; i++) {
-      const rect = targets[i].getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.95) {
-        targets[i].classList.add("is-visible");
-      } else {
-        targets[i].classList.add("reveal-item");
-        targets[i].style.transitionDelay = ((i % 4) * 45) + "ms";
-        obs.observe(targets[i]);
-      }
+      targets[i].classList.remove("reveal-item");
+      targets[i].classList.add("is-visible");
     }
   }
 

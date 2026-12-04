@@ -176,7 +176,19 @@ $clientBootstrap = array_merge([
   </div>
 
   <footer class="site-footer">
-    <?= h(SITE_NAME) ?> &middot; San Juan, Balagtas, Bulacan
+    <div class="site-footer-inner">
+      <div class="footer-brand-block">
+        <span class="footer-brand-name"><?= h(SITE_NAME) ?></span>
+        <span class="footer-brand-meta">San Juan, Balagtas, Bulacan &middot; Freshly milled 25 kg &amp; 50 kg sacks</span>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="index.php" data-nav-page="home" class="footer-nav-link<?= ($activePage ?? '') === 'home' ? ' active' : '' ?>">Home</a>
+        <a href="shop.php" data-nav-page="shop" class="footer-nav-link<?= in_array($activePage ?? '', ['shop', 'product'], true) ? ' active' : '' ?>">Shop</a>
+        <a href="kitchen.php" data-nav-page="kitchen" class="footer-nav-link<?= ($activePage ?? '') === 'kitchen' ? ' active' : '' ?>">Rice Kitchen</a>
+        <span class="footer-nav-divider" aria-hidden="true"></span>
+        <a href="admin.php" data-nav-page="admin" class="footer-admin-link<?= ($activePage ?? '') === 'admin' ? ' active' : '' ?>">Admin Portal</a>
+      </nav>
+    </div>
   </footer>
 
   <script src="<?= h(asset_url('assets/js/audio.js')) ?>"></script>
