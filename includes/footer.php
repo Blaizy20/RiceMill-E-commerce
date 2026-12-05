@@ -114,7 +114,6 @@ $clientBootstrap = array_merge([
           </span>
           <div>
             <h2 id="mill-chat-title" class="chat-header-title">Butil</h2>
-            <p class="chat-header-sub">Mill Mascot &middot; <?= h(SITE_NAME) ?></p>
           </div>
         </div>
         <div class="chat-header-actions">

@@ -201,6 +201,23 @@ function trim_variety_prefix(string $why, string $varietyName): string
         </article>
       <?php endforeach; ?>
     </div>
+
+    <aside class="kitchen-butil-callout" aria-labelledby="kitchen-butil-callout-title">
+      <div class="kitchen-butil-callout-copy">
+        <span class="butil-discovery-avatar" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="42" height="42">
+            <use href="#butil-mascot-mark"/>
+          </svg>
+        </span>
+        <div>
+          <h3 id="kitchen-butil-callout-title" class="section-heading-sm kitchen-butil-callout-title">Can't find what you're looking for?</h3>
+          <p class="text-muted text-sm kitchen-butil-callout-sub">Ask Butil for other Filipino dishes, grain pairings, cooking tips, or YouTube tutorials.</p>
+        </div>
+      </div>
+      <button type="button" id="kitchen-dishes-ask-butil" class="btn-primary btn-pill kitchen-butil-callout-btn" onclick="playClick(); openButilFromKitchenDishes()">
+        Ask Butil <span aria-hidden="true">&rarr;</span>
+      </button>
+    </aside>
   </section>
 </div>
 

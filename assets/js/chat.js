@@ -207,12 +207,6 @@
       .then(function (data) {
         if (typingRow && typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         if (data && data.ok && data.reply) {
-          const sub = document.querySelector(".chat-header-sub");
-          if (sub) {
-            sub.textContent = data.mode === "gemini"
-              ? "Mill Mascot · Online now"
-              : "Mill Mascot · Jhosz Rice Mill";
-          }
           appendMessage("bot", data.reply, data.actions || []);
         } else {
           appendMessage(

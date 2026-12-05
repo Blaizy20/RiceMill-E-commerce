@@ -405,6 +405,12 @@
     }
   }
 
+  function openButilFromKitchenDishes() {
+    if (typeof global.toggleChatWidget === "function") {
+      global.toggleChatWidget(true);
+    }
+  }
+
   function syncDishFilterToSelected() {
     const sel = document.getElementById("kitchen-variety-select");
     const prodId = (sel && sel.value) || DEFAULT_VARIETY;
@@ -498,5 +504,6 @@
   global.filterKitchenDishes = filterKitchenDishes;
   global.syncDishFilterToSelected = syncDishFilterToSelected;
   global.askButilFromKitchen = askButilFromKitchen;
+  global.openButilFromKitchenDishes = openButilFromKitchenDishes;
   global.loadVarietyInKitchen = loadVarietyInKitchen;
 })(window);

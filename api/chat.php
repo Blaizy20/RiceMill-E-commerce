@@ -18,7 +18,7 @@ if (!is_array($payload)) {
     $payload = $_POST;
 }
 
-const CHAT_PERSONA_VERSION = 'butil-v4';
+const CHAT_PERSONA_VERSION = 'butil-v5';
 
 if (($_SESSION['chat_persona_version'] ?? '') !== CHAT_PERSONA_VERSION) {
     unset($_SESSION['chat_interaction_id'], $_SESSION['chat_history'], $_SESSION['gemini_search_blocked_until']);
@@ -108,7 +108,8 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     }
 
     $lines = [];
-    $lines[] = 'You are Butil, the friendly rice-grain mascot of ' . SITE_NAME . ' (San Juan, Balagtas, Bulacan).';
+    $lines[] = 'You are Butil, the friendly rice-grain guide of ' . SITE_NAME . ' (San Juan, Balagtas, Bulacan).';
+    $lines[] = 'SCOPE & OFF-TOPIC DECLINE: Accommodate general questions about rice, rice varieties, rice cooking (water ratios, stovetop kaldero, rice cookers, rinsing, soaking, fixing mushy/hard/burnt rice, storage, bukbok prevention, leftovers, new-harvest vs aged rice), Filipino/Asian dishes, recipes, meal pairings, and Jhosz Rice Mill (prices, 25/50 kg sacks, stock, milling, Bulacan location). If the visitor asks about anything unrelated to rice, cooking, food, or Jhosz Rice Mill (such as coding, math homework, politics, sports, movies, crypto, general trivia, or medical/legal advice), politely decline in 1 sentence: "Sorry, I can only help with Jhosz Rice Mill, rice varieties, cooking tips, and recipes. Try asking about sack prices, water ratios, or dish ideas!"';
     $lines[] = 'STRICT BREVITY & SPECIFICITY: Be warm but concise. Answer ONLY what the visitor asked—never volunteer unrequested mill background, address, or extra product descriptions. Never use emojis or markdown asterisks (**). Reply in English, or Taglish/Tagalog if they write in Tagalog.';
     $lines[] = 'LENGTH LIMITS BY QUESTION TYPE:';
     $lines[] = '- Greetings ("hi", "hello", "kumusta"): 1 short sentence, max 12 words (e.g., "Hi! I\'m Butil. Need rice prices, water ratios, or dish ideas?").';
@@ -603,6 +604,38 @@ function call_gemini_generate_content(string $apiKey, string $model, string $sys
     ];
 }
 
+const OFF_TOPIC_DECLINE_MSG = 'Sorry, I can only help with Jhosz Rice Mill, rice varieties, cooking tips, and recipes. Try asking about sack prices, water ratios, or dish ideas!';
+
+function has_rice_or_food_signal(string $lower): bool
+{
+    return (bool) preg_match(
+        '/\b(rice|bigas|kanin|palay|grain|grains|mill|jhosz|trishia|alliah|sinandomeng|pandan|denorado|dinorado|jasmine|jade|well[\s\-]*milled|sack|sako|cavan|kilo|kilos|kg|price|prices|cost|hm|how much|magkano|mgkano|presyo|stock|inventory|order|cart|shop|buy|bili|bulacan|balagtas|cook|cooking|luto|magluto|water|tubig|ratio|cup|cups|takal|kaldero|rice cooker|pot|steam|simmer|boil|rinse|wash|soak|fluff|mushy|soggy|undercooked|burnt|tutong|leftover|reheat|store|storage|shelf life|bukbok|weevil|laon|bagong ani|harvest|dish|dishes|recipe|recipes|ulam|meal|food|breakfast|lunch|dinner|merienda|eat|taste|texture|fluffy|soft|firm|sticky|malagkit|sinangag|arroz|caldo|lugaw|goto|biko|champorado|pilaf|veggie|adobo|sinigang|kare-kare|tinola|sisig|silog|bangsilog|tapsilog|tosilog|longsilog|yang chow|fried rice|bistek|inasal|caldereta|paella|biryani|congee|garlic|egg|pork|chicken|beef|fish|shrimp|coconut|youtube|video|tutorial|kitchen|variet(?:y|ies)|milling|hulling|polishing|drying|stage|stages|journey)\b/i',
+        $lower
+    );
+}
+
+function is_clearly_off_topic(string $message): bool
+{
+    $lower = trim(strtolower($message));
+    if ($lower === '') {
+        return false;
+    }
+
+    // Never reject greetings, thanks, or basic assistant questions
+    if (preg_match('/^(hi|hello|hey|yo|sup|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang|thanks|thank you|salamat|bye|goodbye|help|what can you do|who are you|your name|sino ka)\b/i', $lower)) {
+        return false;
+    }
+
+    // If any rice, cooking, food, or store term is present, treat as in-scope
+    if (has_rice_or_food_signal($lower)) {
+        return false;
+    }
+
+    // Clearly off-topic domains (coding, math, politics, finance/crypto, sports, entertainment, trivia, homework, medical/legal)
+    $offTopicPattern = '/\b(python|javascript|java|html|css|php|sql|code|coding|program|programming|algorithm|debug|github|react|math|algebra|calculus|equation|solve|derivative|integral|homework|essay|poem|story|president|election|politics|senate|government|bitcoin|crypto|ethereum|stock market|stocks|forex|nba|basketball|football|soccer|valorant|minecraft|roblox|anime|movie|movies|netflix|celebrity|singer|song|lyrics|weather|forecast|capital of|who invented|world war|planet|galaxy|physics|chemistry|biology|medicine|doctor|symptom|headache|fever|prescription|lawyer|lawsuit|legal advice|translate|horoscope|zodiac)\b|\d+\s*[\+\-\*\/\^]\s*\d+/i';
+    return (bool) preg_match($offTopicPattern, $lower);
+}
+
 function detect_mentioned_products(string $lower, array $products): array
 {
     $keywords = [
@@ -673,6 +706,62 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
             $actions[] = ['label' => 'View ' . $target['name'], 'href' => 'product.php?id=' . rawurlencode($target['id'])];
         }
         return ['reply' => $reply, 'actions' => $actions];
+    }
+
+    // 0B. Specific rice troubleshooting, storage, and stovetop method questions (checked before generic ratio math)
+    if (preg_match('/store|storage|shelf life|bukbok|weevil|leftover|reheat|fridge|refrigerat/i', $lower)) {
+        if (preg_match('/leftover|reheat|cooked|fridge|refrigerat/i', $lower)) {
+            return [
+                'reply' => 'Cool cooked rice within 2 hours, refrigerate in an airtight container for 3–4 days, and reheat with a splash of water covered so it steams back fluffy.',
+                'actions' => [],
+            ];
+        }
+        return [
+            'reply' => 'Store dry rice in a cool, dry airtight bin for 6–12 months. Tucking a dried bay leaf or clove of garlic inside helps keep bukbok away.',
+            'actions' => [],
+        ];
+    }
+
+    if (preg_match('/mushy|soggy|too wet|too soft|malata|basa/i', $lower)) {
+        return [
+            'reply' => 'Fluff the rice gently and leave the lid open 5–10 mins so excess steam escapes. Next time, cut water by 0.1–0.15 cups per cup of rice.',
+            'actions' => [['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php']],
+        ];
+    }
+
+    if (preg_match('/undercooked|still hard|hilaw|matigas|crunchy/i', $lower)) {
+        return [
+            'reply' => 'Sprinkle 2–3 tbsp hot water evenly over the rice, cover tightly, and steam on low heat for 5–8 minutes before fluffing.',
+            'actions' => [],
+        ];
+    }
+
+    if (preg_match('/burnt|burn|tutong|scorch|smoky/i', $lower)) {
+        return [
+            'reply' => 'Place a slice of white bread on top of the rice, cover for 5 minutes to absorb the smoky smell, then scoop only the unburnt upper layer.',
+            'actions' => [],
+        ];
+    }
+
+    if (preg_match('/kaldero|stovetop|stove|gas stove|open pot/i', $lower)) {
+        return [
+            'reply' => 'For stovetop kaldero, add ~0.15 cups extra water per cup of rice: boil uncovered until surface holes form, then cover on lowest heat 12–15 mins and rest 5 mins.',
+            'actions' => [['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php']],
+        ];
+    }
+
+    if (preg_match('/new harvest|bagong ani|laon|aged rice|old rice|newly harvested/i', $lower)) {
+        return [
+            'reply' => 'Newly harvested (bagong ani) rice holds more moisture—reduce water by ~0.15 cups per cup. Aged (laon) rice is drier and needs ~0.15 cups more water.',
+            'actions' => [['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php']],
+        ];
+    }
+
+    if (preg_match('/rinse|wash|soak|hugas|fluff/i', $lower)) {
+        return [
+            'reply' => 'Rinse gently 1–2 times until water turns lightly cloudy (not clear) to keep aroma, and rest cooked rice covered 5 minutes before fluffing.',
+            'actions' => [],
+        ];
     }
 
     // 1. Water ratio / cooking calculator queries
@@ -830,6 +919,31 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
         return ['reply' => $reply, 'actions' => $actions];
     }
 
+    // 5B. General variety comparison, thanks, and help
+    if (preg_match('/best rice|which rice|recommend|suggest|what rice|difference|compare|anong bigas/i', $lower)) {
+        return [
+            'reply' => 'Everyday meals: Alliah Jade or Trishia Super Sinandomeng. Soft & fragrant: Trishia Arroz Pandan, Buko Pandan, or Jasmine Denorado. Premium platters: Trishia Premium Rice.',
+            'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']],
+        ];
+    }
+
+    if (preg_match('/^(thanks|thank you|ty|salamat|maraming salamat|bye|goodbye|see you)\b/i', $lower)) {
+        return [
+            'reply' => 'You\'re welcome! Ask anytime if you need rice prices, water ratios, or dish ideas.',
+            'actions' => [],
+        ];
+    }
+
+    if (preg_match('/what can you do|how can you help|help me|menu|options/i', $lower)) {
+        return [
+            'reply' => 'I can help with 25/50 kg sack prices, stock, water ratios, rice cooking tips, dish pairings, and YouTube recipe links. What do you need?',
+            'actions' => [
+                ['label' => 'Browse Shop', 'href' => 'shop.php'],
+                ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
+            ],
+        ];
+    }
+
     // 6. Specific variety info
     if (count($matched) >= 1) {
         $p = $matched[0];
@@ -862,12 +976,21 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
         ];
     }
 
+    // If the question mentions food/cooking/rice generally but wasn't caught above, give a brief helpful pointer;
+    // otherwise politely decline unrelated topics.
+    if (has_rice_or_food_signal($lower)) {
+        return [
+            'reply' => 'I can help with 25/50 kg sack prices, water ratios, cooking tips, or dish pairings. Tell me the variety or dish you have in mind!',
+            'actions' => [
+                ['label' => 'Browse Shop', 'href' => 'shop.php'],
+                ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
+            ],
+        ];
+    }
+
     return [
-        'reply' => 'I can help with 25/50 kg prices, water ratios, stock, or dish pairings. What are you looking for?',
-        'actions' => [
-            ['label' => 'Browse Shop', 'href' => 'shop.php'],
-            ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
-        ],
+        'reply' => OFF_TOPIC_DECLINE_MSG,
+        'actions' => [],
     ];
 }
 
@@ -888,7 +1011,16 @@ $mode = 'catalog';
 $reason = $apiKey === '' ? 'no_api_key' : '';
 $history = isset($_SESSION['chat_history']) && is_array($_SESSION['chat_history']) ? $_SESSION['chat_history'] : [];
 
-if ($apiKey !== '') {
+// Immediately decline clearly unrelated topics without calling external APIs or showing store actions
+if (is_clearly_off_topic($message)) {
+    $replyText = OFF_TOPIC_DECLINE_MSG;
+    $suggestedActions = [];
+    $askedForVideo = false;
+    $mode = 'guard';
+    $reason = 'off_topic';
+}
+
+if ($replyText === '' && $apiKey !== '') {
     $searchBlockedUntil = (int) ($_SESSION['gemini_search_blocked_until'] ?? 0);
     $trySearch = $needsWebSearch && (time() >= $searchBlockedUntil);
 
