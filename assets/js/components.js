@@ -121,16 +121,18 @@
   }
 
   /* SHARED ANIMATED POT (upgrades to real-time 3D WebGL pot when supported, with 2D SVG fallback) */
-  function renderPotSVG(container, calc, cups, isBoiling) {
+  function renderPotSVG(container, calc, cups, cookArg) {
     if (!container) return;
 
     if (global.Pot3DStudio && typeof global.Pot3DStudio.render === "function") {
-      const rendered3D = global.Pot3DStudio.render(container, calc, cups, isBoiling);
+      const rendered3D = global.Pot3DStudio.render(container, calc, cups, cookArg);
       if (rendered3D) return;
     } else {
-      container._pendingPot3D = { calc: calc, cups: cups, isBoiling: Boolean(isBoiling) };
+      container._pendingPot3D = { calc: calc, cups: cups, cookArg: cookArg };
       container.setAttribute("data-pot3d-pending", "1");
     }
+
+    const isBoiling = (cookArg && typeof cookArg === "object") ? Boolean(cookArg.isBoiling) : Boolean(cookArg);
 
     const potTopY = 54;
     const potBottomY = 198;

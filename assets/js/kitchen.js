@@ -199,7 +199,18 @@
     if (potNameEl && prod) potNameEl.textContent = prod.name;
     if (potLinkEl && prod) potLinkEl.href = "shop.php?variety=" + encodeURIComponent(prod.id);
 
-    global.renderPotSVG(document.getElementById("kitchen-pot-holder"), calc, kitchenCups, false);
+    const resultCard = document.getElementById("kitchen-cook-result");
+    const timerReadout = document.getElementById("kitchen-timer-readout");
+    if (resultCard) resultCard.hidden = true;
+    if (timerReadout) timerReadout.textContent = "";
+    setPotStageState("Ready", "ready", 0);
+
+    global.renderPotSVG(document.getElementById("kitchen-pot-holder"), calc, kitchenCups, {
+      isBoiling: false,
+      cookProgress: 0,
+      phase: "ready",
+      texture: kitchenTexture
+    });
     syncCookingControls();
     saveKitchenState();
   }
@@ -215,7 +226,12 @@
 
     setPotStageState("Cooked!", "cooked", 100);
     if (timerReadout) timerReadout.textContent = "Cooked!";
-    global.renderPotSVG(potHolder, calc, cupsAtRun, false);
+    global.renderPotSVG(potHolder, calc, cupsAtRun, {
+      isBoiling: false,
+      cookProgress: 1,
+      phase: "cooked",
+      texture: textureAtRun
+    });
 
     const texNotes = {
       Firm: "Firm, separate finish: restrained hydration keeps each kernel crisp and distinct—ideal for sinangag and pilaf.",
@@ -265,36 +281,67 @@
       potCard.scrollIntoView({ behavior: isReducedMotion() ? "auto" : "smooth", block: "nearest" });
     }
 
-    // Under prefers-reduced-motion, jump straight to result in 1 crisp step
+    // Under prefers-reduced-motion, jump straight to cooked result cleanly
     if (isReducedMotion()) {
       finishKitchenCooking(prodId, cupsAtRun, textureAtRun, cupMlAtRun);
       return;
     }
 
     isCookingSimRunning = true;
-    global.renderPotSVG(potHolder, calc, cupsAtRun, true);
-    syncCookingControls();
+    const totalMs = 6000;
+    const startedAt = Date.now();
+    let lastBubbleSec = 0;
 
-    const totalSec = 6;
-    let remaining = totalSec;
-    setPotStageState("Simmering...", "simmering", 12);
-    if (timerReadout) timerReadout.textContent = "Simmering: " + remaining + "s left";
+    global.renderPotSVG(potHolder, calc, cupsAtRun, {
+      isBoiling: true,
+      cookProgress: 0.04,
+      phase: "simmering",
+      texture: textureAtRun
+    });
+    syncCookingControls();
+    setPotStageState("Simmering...", "simmering", 5);
+    if (timerReadout) timerReadout.textContent = "Simmering: 6s left";
     global.playBubble();
 
     kitchenCookInterval = setInterval(function () {
-      remaining -= 1;
-      const elapsed = totalSec - remaining;
-      const pct = Math.round((elapsed / totalSec) * 100);
+      const elapsedMs = Date.now() - startedAt;
+      const progress = global.clamp(elapsedMs / totalMs, 0, 1);
+      const pct = Math.round(progress * 100);
+      const remainingSec = Math.max(0, Math.ceil((totalMs - elapsedMs) / 1000));
+      const elapsedSec = Math.floor(elapsedMs / 1000);
 
-      if (remaining > 0) {
-        const isSteaming = remaining <= 3;
-        setPotStageState(isSteaming ? "Steaming..." : "Simmering...", isSteaming ? "steaming" : "simmering", pct);
-        if (timerReadout) timerReadout.textContent = (isSteaming ? "Steaming: " : "Simmering: ") + remaining + "s left";
-        global.playBubble();
-      } else {
+      if (progress >= 1) {
         finishKitchenCooking(prodId, cupsAtRun, textureAtRun, cupMlAtRun);
+        return;
       }
-    }, 1000);
+
+      let stageLabel = "Simmering...";
+      let stageKey = "simmering";
+      if (progress >= 0.72) {
+        stageLabel = "Steaming...";
+        stageKey = "steaming";
+      } else if (progress >= 0.25) {
+        stageLabel = "Absorbing water...";
+        stageKey = "simmering";
+      }
+
+      setPotStageState(stageLabel, stageKey, pct);
+      if (timerReadout) {
+        timerReadout.textContent = stageLabel.replace("...", "") + ": " + remainingSec + "s left";
+      }
+
+      global.renderPotSVG(potHolder, calc, cupsAtRun, {
+        isBoiling: true,
+        cookProgress: progress,
+        phase: stageKey,
+        texture: textureAtRun
+      });
+
+      if (elapsedSec > lastBubbleSec && progress < 0.85) {
+        lastBubbleSec = elapsedSec;
+        global.playBubble();
+      }
+    }, 100);
   }
 
   function skipKitchenCooking() {
