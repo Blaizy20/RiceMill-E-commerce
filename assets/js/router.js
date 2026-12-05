@@ -70,7 +70,7 @@
     bar.classList.toggle("active", active);
   }
 
-  function updateActiveNav(pageName) {
+  function updateActiveNav(pageName, animate) {
     const links = document.querySelectorAll(".site-header .nav-btn[data-nav-page], .site-footer [data-nav-page]");
     for (let i = 0; i < links.length; i++) {
       const target = links[i].getAttribute("data-nav-page");
@@ -78,6 +78,10 @@
       links[i].classList.toggle("active", isMatch);
       if (isMatch) links[i].setAttribute("aria-current", "page");
       else links[i].removeAttribute("aria-current");
+    }
+    const navTrack = document.querySelector(".site-header .nav-links");
+    if (navTrack && global.RiceMotion) {
+      global.RiceMotion.updateGlideTrack(navTrack, Boolean(animate));
     }
   }
 
@@ -92,10 +96,9 @@
   }
 
   function initScrollReveals() {
-    const targets = document.querySelectorAll("#main-content .grid-3 > *, #main-content .varieties-grid > *");
-    for (let i = 0; i < targets.length; i++) {
-      targets[i].classList.remove("reveal-item");
-      targets[i].classList.add("is-visible");
+    if (global.RiceMotion) {
+      global.RiceMotion.syncGlideTracks(document.getElementById("main-content"), false);
+      global.RiceMotion.initScrollSettlers(document);
     }
   }
 
@@ -175,8 +178,9 @@
   function mountCurrentPage() {
     const data = readBootstrapData();
     const pageName = data.page || "home";
+    const wasMounted = currentMountedPage !== null;
     currentMountedPage = pageName;
-    updateActiveNav(pageName);
+    updateActiveNav(pageName, wasMounted);
 
     if (data.cart && typeof global.renderCartDrawer === "function") {
       global.renderCartDrawer(data.cart);

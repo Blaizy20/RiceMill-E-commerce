@@ -28,6 +28,11 @@
   }
 
   function hydrateShopVisuals() {
+    if (global.RiceMotion) {
+      global.RiceMotion.syncGlideTracks(document.getElementById("main-content"), false);
+      global.RiceMotion.initScrollSettlers(document);
+    }
+
     // Honor ?variety=<id> deep-link from Rice Kitchen
     try {
       const params = new URLSearchParams(window.location.search);
@@ -63,6 +68,8 @@
 
   function selectShopSize(productId, sizeKg) {
     if (sizeKg !== 25 && sizeKg !== 50) return;
+    const prevSize = selectedShopSizes[productId];
+    const changed = prevSize !== sizeKg;
     selectedShopSizes[productId] = sizeKg;
     const products = getProducts();
     const p = products.find(function (item) { return item.id === productId; });
@@ -75,19 +82,42 @@
     const priceEl = document.getElementById("shop-price-" + productId);
     const perKgEl = document.getElementById("shop-perkg-" + productId);
     const discEl = document.getElementById("shop-disc-" + productId);
+    const toggleTrack = document.getElementById("shop-sizes-" + productId);
     const btns = document.querySelectorAll("#shop-sizes-" + productId + " button");
+    const motion = global.RiceMotion;
 
     if (mediaBox) mediaBox.setAttribute("data-sack-size", String(sizeKg));
-    if (weightBadge) weightBadge.textContent = sizeKg + " kg";
-    if (priceEl) priceEl.textContent = formatPesoLocal(price);
-    if (perKgEl) perKgEl.textContent = formatPesoLocal(perKg) + "/kg";
+    if (weightBadge) {
+      weightBadge.textContent = sizeKg + " kg";
+      if (changed && motion) motion.pulse(weightBadge, "anim-badge-pop");
+    }
+    if (priceEl) {
+      if (changed && motion) {
+        motion.animateNumber(priceEl, price, formatPesoLocal, 280);
+      } else {
+        priceEl.textContent = formatPesoLocal(price);
+      }
+    }
+    if (perKgEl) {
+      if (changed && motion) {
+        motion.animateNumber(perKgEl, perKg, function (v) { return formatPesoLocal(v) + "/kg"; }, 260);
+      } else {
+        perKgEl.textContent = formatPesoLocal(perKg) + "/kg";
+      }
+    }
     if (discEl) {
       discEl.textContent = sizeKg === 50 ? "10% bulk savings" : "";
+      if (changed && sizeKg === 50 && motion) {
+        motion.pulse(discEl, "anim-note-reveal");
+      }
     }
     for (let i = 0; i < btns.length; i++) {
       const isSelected = Number(btns[i].getAttribute("data-size-kg")) === sizeKg;
       btns[i].classList.toggle("btn-active", isSelected);
       btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
+    }
+    if (toggleTrack && motion) {
+      motion.updateGlideTrack(toggleTrack, true);
     }
   }
 

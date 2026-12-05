@@ -25,16 +25,22 @@
         panelEl.hidden = !isSelected;
         if (isSelected) {
           panelEl.classList.remove("tab-panel-enter");
-          requestAnimationFrame(function () {
-            panelEl.classList.add("tab-panel-enter");
-          });
+          void panelEl.offsetWidth;
+          panelEl.classList.add("tab-panel-enter");
         }
       }
+    }
+    const tablist = document.getElementById("admin-tablist");
+    if (tablist && global.RiceMotion) {
+      global.RiceMotion.updateGlideTrack(tablist, true);
     }
   }
 
   function initAdminTabKeyboard() {
     const tablist = document.getElementById("admin-tablist");
+    if (tablist && global.RiceMotion) {
+      global.RiceMotion.updateGlideTrack(tablist, false);
+    }
     if (!tablist || tablist.dataset.kbBound) return;
     tablist.dataset.kbBound = "1";
     tablist.addEventListener("keydown", function (e) {

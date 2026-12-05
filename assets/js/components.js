@@ -424,36 +424,293 @@
     }
   }
 
-  /* FLYING GRAIN ANIMATION TO CART */
+  /* UNIFIED MOTION ENGINE: GLIDING PILL TRACKS, NUMBER ROLLS, TACTILE PULSES & SCROLL SETTLERS */
+  const GLIDE_TRACK_SELECTOR =
+    ".segmented-toggle, .prod-media-switcher, #kitchen-texture-btns, #prod-mini-texture-btns, #kitchen-filter-bar, #admin-tablist, .site-header .nav-links";
+
+  function isReducedMotionPref() {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  let glideResizeObserver = null;
+  let glideObservedTracks = new WeakSet();
+  let lastCartSubtotalVal = null;
+
+  function getActiveGlideItem(track) {
+    if (!track) return null;
+    const children = track.children;
+    for (let i = 0; i < children.length; i++) {
+      const el = children[i];
+      if (
+        el.classList.contains("btn-active") ||
+        el.classList.contains("is-active") ||
+        el.classList.contains("active")
+      ) {
+        return el;
+      }
+    }
+    return null;
+  }
+
+  function updateGlideTrack(track, animate) {
+    if (!track) return;
+    track.classList.add("glide-track");
+
+    const trackW = Math.max(track.clientWidth, track.scrollWidth);
+    const trackH = Math.max(track.clientHeight, track.scrollHeight);
+    if (trackW <= 0 || trackH <= 0) return;
+
+    const activeEl = getActiveGlideItem(track);
+    if (!activeEl || activeEl.offsetWidth <= 0 || activeEl.offsetHeight <= 0) {
+      track.classList.add("glide-ready");
+      track.classList.remove("glide-has-active");
+      return;
+    }
+
+    const l = activeEl.offsetLeft;
+    const t = activeEl.offsetTop;
+    const w = activeEl.offsetWidth;
+    const h = activeEl.offsetHeight;
+    const r = Math.max(0, trackW - (l + w));
+    const b = Math.max(0, trackH - (t + h));
+
+    const shouldAnimate = animate !== false && track.classList.contains("glide-animated") && !isReducedMotionPref();
+    if (!shouldAnimate) {
+      track.classList.add("glide-no-anim");
+    }
+
+    track.style.setProperty("--glide-track-w", trackW + "px");
+    track.style.setProperty("--glide-track-h", trackH + "px");
+    track.style.setProperty("--glide-t", t + "px");
+    track.style.setProperty("--glide-r", r + "px");
+    track.style.setProperty("--glide-b", b + "px");
+    track.style.setProperty("--glide-l", l + "px");
+
+    track.classList.add("glide-ready", "glide-has-active");
+
+    if (!shouldAnimate) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          track.classList.remove("glide-no-anim");
+          track.classList.add("glide-animated");
+        });
+      });
+    }
+  }
+
+  function observeGlideTrack(track) {
+    if (!track || glideObservedTracks.has(track)) return;
+    glideObservedTracks.add(track);
+    if ("ResizeObserver" in window) {
+      if (!glideResizeObserver) {
+        glideResizeObserver = new ResizeObserver(function (entries) {
+          for (let i = 0; i < entries.length; i++) {
+            updateGlideTrack(entries[i].target, false);
+          }
+        });
+      }
+      glideResizeObserver.observe(track);
+    }
+  }
+
+  function syncGlideTracks(root, animate) {
+    const scope = root || document;
+    const tracks = scope.querySelectorAll(GLIDE_TRACK_SELECTOR);
+    for (let i = 0; i < tracks.length; i++) {
+      observeGlideTrack(tracks[i]);
+      updateGlideTrack(tracks[i], Boolean(animate));
+    }
+  }
+
+  function parseNumericFromText(text) {
+    const cleaned = String(text || "").replace(/[^0-9.\-]/g, "");
+    const n = parseFloat(cleaned);
+    return isFinite(n) ? n : 0;
+  }
+
+  function animateNumber(el, toValue, formatter, durationMs) {
+    if (!el) return;
+    const target = Number(toValue);
+    const fmt = typeof formatter === "function" ? formatter : function (v) { return String(Math.round(v)); };
+
+    if (el._animNumRaf) {
+      cancelAnimationFrame(el._animNumRaf);
+      el._animNumRaf = null;
+    }
+
+    const from = typeof el._animNumCurrent === "number"
+      ? el._animNumCurrent
+      : parseNumericFromText(el.textContent);
+
+    if (isReducedMotionPref() || !isFinite(from) || !isFinite(target) || Math.abs(target - from) < 0.001) {
+      el._animNumCurrent = target;
+      el.textContent = fmt(target);
+      return;
+    }
+
+    const dur = Math.max(120, Number(durationMs) || 260);
+    const isIntegerRange = Math.abs(target - Math.round(target)) < 0.001 && Math.abs(from - Math.round(from)) < 0.001;
+    const startTime = performance.now();
+
+    function step(now) {
+      const elapsed = now - startTime;
+      const t = global.clamp(elapsed / dur, 0, 1);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const current = from + (target - from) * eased;
+      el._animNumCurrent = current;
+      const displayVal = t >= 1 ? target : (isIntegerRange ? Math.round(current) : current);
+      el.textContent = fmt(displayVal);
+      if (t < 1) {
+        el._animNumRaf = requestAnimationFrame(step);
+      } else {
+        el._animNumCurrent = target;
+        el._animNumRaf = null;
+      }
+    }
+
+    el._animNumRaf = requestAnimationFrame(step);
+  }
+
+  function pulse(el, className) {
+    if (!el || !className || isReducedMotionPref()) return;
+    if (el._pulseTimer) {
+      clearTimeout(el._pulseTimer);
+      el._pulseTimer = null;
+    }
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+    el._pulseTimer = setTimeout(function () {
+      el.classList.remove(className);
+      el._pulseTimer = null;
+    }, 440);
+  }
+
+  function flashButtonAdded(btnEl) {
+    if (!btnEl) return;
+    if (!btnEl.dataset.origLabel) {
+      btnEl.dataset.origLabel = btnEl.textContent.trim();
+    }
+    if (btnEl._addedTimer) clearTimeout(btnEl._addedTimer);
+    btnEl.classList.add("is-added");
+    btnEl.textContent = "Added ✓";
+    btnEl._addedTimer = setTimeout(function () {
+      btnEl.classList.remove("is-added");
+      if (btnEl.dataset.origLabel) {
+        btnEl.textContent = btnEl.dataset.origLabel;
+      }
+      btnEl._addedTimer = null;
+    }, 950);
+  }
+
+  function initScrollSettlers(root) {
+    if (isReducedMotionPref() || !("IntersectionObserver" in window)) return;
+    const scope = root || document;
+    const cards = scope.querySelectorAll("#main-content .shop-card, #main-content .variety-card, #main-content .dish-card");
+    if (!cards.length) return;
+
+    const foldY = (window.innerHeight || 800) + 28;
+    const belowFold = [];
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      if (card.dataset.settledInit) continue;
+      card.dataset.settledInit = "1";
+      const rect = card.getBoundingClientRect();
+      if (rect.top > foldY) {
+        card.classList.add("reveal-item", "reveal-pending");
+        card.style.setProperty("--reveal-delay", ((belowFold.length % 3) * 45) + "ms");
+        belowFold.push(card);
+      }
+    }
+    if (!belowFold.length) return;
+
+    const io = new IntersectionObserver(function (entries) {
+      for (let i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          const target = entries[i].target;
+          target.classList.add("is-visible");
+          io.unobserve(target);
+        }
+      }
+    }, { rootMargin: "0px 0px -30px 0px", threshold: 0.06 });
+
+    for (let i = 0; i < belowFold.length; i++) {
+      io.observe(belowFold[i]);
+    }
+  }
+
+  const RiceMotion = {
+    syncGlideTracks: syncGlideTracks,
+    updateGlideTrack: updateGlideTrack,
+    animateNumber: animateNumber,
+    pulse: pulse,
+    flashButtonAdded: flashButtonAdded,
+    initScrollSettlers: initScrollSettlers
+  };
+
+  /* PARABOLIC FLYING GRAIN ANIMATION TO CART */
   function animateGrainToCart(sourceButton) {
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (isReducedMotionPref()) return;
     const cartBtn = document.getElementById("cart-nav-btn");
     if (!sourceButton || !cartBtn) return;
 
     const startRect = sourceButton.getBoundingClientRect();
     const endRect = cartBtn.getBoundingClientRect();
+    const sx = startRect.left + startRect.width / 2;
+    const sy = startRect.top + startRect.height / 2;
+    const ex = endRect.left + endRect.width / 2;
+    const ey = endRect.top + endRect.height / 2;
 
     const flyer = document.createElement("div");
     flyer.className = "flying-grain";
-    flyer.style.left = (startRect.left + startRect.width / 2) + "px";
-    flyer.style.top = (startRect.top + startRect.height / 2) + "px";
+    flyer.style.left = sx + "px";
+    flyer.style.top = sy + "px";
     flyer.innerHTML =
-      '<svg width="28" height="18" viewBox="0 0 28 18" aria-hidden="true">' +
-        '<ellipse cx="14" cy="9" rx="11" ry="6" fill="#4f7a5a" stroke="#121212" stroke-width="1.5"/>' +
+      '<svg width="26" height="16" viewBox="0 0 28 18" aria-hidden="true">' +
+        '<ellipse cx="14" cy="9" rx="11" ry="5.6" fill="#C89B3C" stroke="#1F4E3D" stroke-width="1.6"/>' +
+        '<ellipse cx="11.5" cy="7.5" rx="4.2" ry="1.8" fill="#FAF8F5" opacity="0.72"/>' +
       '</svg>';
     document.body.appendChild(flyer);
 
-    const dx = (endRect.left + endRect.width / 2) - (startRect.left + startRect.width / 2);
-    const dy = (endRect.top + endRect.height / 2) - (startRect.top + startRect.height / 2);
+    const dx = ex - sx;
+    const dy = ey - sy;
+    const arcLift = Math.min(130, Math.max(54, Math.hypot(dx, dy) * 0.24));
 
-    requestAnimationFrame(function () {
-      flyer.style.transform = "translate(" + dx + "px, " + dy + "px) scale(0.4)";
-      flyer.style.opacity = "0.2";
-    });
-
-    setTimeout(function () {
-      if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
-    }, 680);
+    if (typeof flyer.animate === "function") {
+      const frames = [];
+      const steps = 6;
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const x = dx * f;
+        const y = dy * f - Math.sin(f * Math.PI) * arcLift;
+        const sc = 1.05 - f * 0.62;
+        const rot = -22 + f * 185;
+        const op = f > 0.82 ? (1 - (f - 0.82) / 0.18) * 0.9 : 1;
+        frames.push({
+          transform: "translate3d(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px, 0) rotate(" + rot.toFixed(0) + "deg) scale(" + sc.toFixed(2) + ")",
+          opacity: op
+        });
+      }
+      const anim = flyer.animate(frames, {
+        duration: 560,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards"
+      });
+      anim.onfinish = function () {
+        if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+      };
+      anim.oncancel = function () {
+        if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+      };
+    } else {
+      requestAnimationFrame(function () {
+        flyer.style.transform = "translate(" + dx + "px, " + dy + "px) scale(0.4)";
+        flyer.style.opacity = "0.2";
+      });
+      setTimeout(function () {
+        if (flyer.parentNode) flyer.parentNode.removeChild(flyer);
+      }, 620);
+    }
   }
 
   /* PHP SESSION-BACKED CART DRAWER */
@@ -464,8 +721,23 @@
     const subtotalEl = document.getElementById("cart-subtotal-display");
     const placeBtn = document.getElementById("place-order-btn");
 
-    if (countEl) countEl.textContent = String(summary.count || 0);
-    if (subtotalEl) subtotalEl.textContent = formatPeso(summary.subtotal || 0);
+    const nextSubtotal = Number(summary.subtotal || 0);
+    if (countEl) {
+      const prevCount = parseNumericFromText(countEl.textContent);
+      countEl.textContent = String(summary.count || 0);
+      if (prevCount !== Number(summary.count || 0)) {
+        pulse(countEl, Number(summary.count || 0) > prevCount ? "anim-tick-up" : "anim-tick-down");
+      }
+    }
+    if (subtotalEl) {
+      if (lastCartSubtotalVal === null) {
+        subtotalEl._animNumCurrent = nextSubtotal;
+        subtotalEl.textContent = formatPeso(nextSubtotal);
+      } else {
+        animateNumber(subtotalEl, nextSubtotal, formatPeso, 240);
+      }
+      lastCartSubtotalVal = nextSubtotal;
+    }
     if (placeBtn) placeBtn.disabled = !summary.items || summary.items.length === 0;
 
     if (!container) return;
@@ -517,7 +789,10 @@
 
   function addToCart(productId, sizeKg, qty, sourceBtn) {
     global.playPour();
-    if (sourceBtn) animateGrainToCart(sourceBtn);
+    if (sourceBtn) {
+      animateGrainToCart(sourceBtn);
+      flashButtonAdded(sourceBtn);
+    }
     return postCartAction({
       action: "add",
       productId: productId,
@@ -772,11 +1047,19 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     initNativeDialogs();
+    syncGlideTracks(document, false);
+    initScrollSettlers(document);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        syncGlideTracks(document, false);
+      });
+    }
     if (global.RICEMILL_DATA && global.RICEMILL_DATA.cart) {
       renderCartDrawer(global.RICEMILL_DATA.cart);
     }
   });
 
+  global.RiceMotion = RiceMotion;
   global.showToast = showToast;
   global.toggleMediaNotes = toggleMediaNotes;
   global.computeWater = computeWater;

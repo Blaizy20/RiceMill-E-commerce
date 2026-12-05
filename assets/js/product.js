@@ -66,9 +66,10 @@
     }
   }
 
-  function setProdMediaMode(mode) {
+  function setProdMediaMode(mode, silent) {
     activeMediaMode = mode === "photo" ? "photo" : "video";
     const box = document.getElementById("prod-hero-media-box");
+    const switcher = box ? box.querySelector(".prod-media-switcher") : null;
     const vidBtn = document.getElementById("prod-mode-video-btn");
     const photoBtn = document.getElementById("prod-mode-photo-btn");
     const video = document.getElementById("prod-hero-video");
@@ -81,6 +82,9 @@
     if (photoBtn) {
       photoBtn.classList.toggle("is-active", activeMediaMode === "photo");
       photoBtn.setAttribute("aria-pressed", activeMediaMode === "photo" ? "true" : "false");
+    }
+    if (switcher && global.RiceMotion) {
+      global.RiceMotion.updateGlideTrack(switcher, !silent);
     }
 
     if (video) {
@@ -158,6 +162,8 @@
   /* 2. SACK SIZE & PRICING */
   function setProdPageSize(sizeKg) {
     if (sizeKg !== 25 && sizeKg !== 50) return;
+    const prevSize = activeProductSizeKg;
+    const changed = prevSize !== sizeKg;
     activeProductSizeKg = sizeKg;
     const prod = getActiveProduct();
     if (!prod) return;
@@ -169,20 +175,43 @@
     const discEl = document.getElementById("prod-discount-note");
     const mediaBox = document.getElementById("prod-hero-media-box");
     const weightBadge = document.getElementById("prod-hero-weight-badge");
+    const toggleTrack = document.getElementById("prod-size-btns");
     const btns = document.querySelectorAll("#prod-size-btns button");
+    const motion = global.RiceMotion;
 
-    if (priceEl) priceEl.textContent = formatPesoLocal(price);
-    if (perKgEl) perKgEl.textContent = formatPesoLocal(perKg) + "/kg";
+    if (priceEl) {
+      if (changed && motion) {
+        motion.animateNumber(priceEl, price, formatPesoLocal, 290);
+      } else {
+        priceEl.textContent = formatPesoLocal(price);
+      }
+    }
+    if (perKgEl) {
+      if (changed && motion) {
+        motion.animateNumber(perKgEl, perKg, function (v) { return formatPesoLocal(v) + "/kg"; }, 260);
+      } else {
+        perKgEl.textContent = formatPesoLocal(perKg) + "/kg";
+      }
+    }
     if (discEl) {
       discEl.textContent = sizeKg === 50 ? "Includes 10% bulk cavan discount" : "";
+      if (changed && sizeKg === 50 && motion) {
+        motion.pulse(discEl, "anim-note-reveal");
+      }
     }
     if (mediaBox) mediaBox.setAttribute("data-sack-size", String(sizeKg));
-    if (weightBadge) weightBadge.textContent = sizeKg + " kg";
+    if (weightBadge) {
+      weightBadge.textContent = sizeKg + " kg";
+      if (changed && motion) motion.pulse(weightBadge, "anim-badge-pop");
+    }
 
     for (let i = 0; i < btns.length; i++) {
       const isSelected = Number(btns[i].getAttribute("data-size-kg")) === sizeKg;
       btns[i].classList.toggle("btn-active", isSelected);
       btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
+    }
+    if (toggleTrack && motion) {
+      motion.updateGlideTrack(toggleTrack, true);
     }
   }
 
@@ -330,21 +359,29 @@
 
   /* 5. MINI WATER TOOL */
   function changeProdMiniCups(delta) {
+    const prev = prodMiniCups;
     prodMiniCups = global.clamp(prodMiniCups + delta, 1, 10);
     const label = document.getElementById("prod-mini-cups-label");
     if (label) {
       label.textContent = prodMiniCups + (prodMiniCups === 1 ? " cup" : " cups");
+      if (prodMiniCups !== prev && global.RiceMotion) {
+        global.RiceMotion.pulse(label, delta > 0 ? "anim-tick-up" : "anim-tick-down");
+      }
     }
     updateProdMiniPot();
   }
 
   function setProdMiniTexture(tex) {
     prodMiniTexture = tex;
+    const track = document.getElementById("prod-mini-texture-btns");
     const btns = document.querySelectorAll("#prod-mini-texture-btns button");
     for (let i = 0; i < btns.length; i++) {
       const isSelected = btns[i].textContent.trim() === tex;
       btns[i].classList.toggle("btn-active", isSelected);
       btns[i].setAttribute("aria-pressed", isSelected ? "true" : "false");
+    }
+    if (track && global.RiceMotion) {
+      global.RiceMotion.updateGlideTrack(track, true);
     }
     updateProdMiniPot();
   }
@@ -470,12 +507,15 @@
     prodMiniTexture = "Fluffy";
 
     wireProdHeroVideo();
-    setProdMediaMode("photo");
+    setProdMediaMode("photo", true);
     wireRecipeTabs();
 
     updateProdMiniPot();
     setComparisonPercent(50);
     initComparisonSliderDrag();
+    if (global.RiceMotion) {
+      global.RiceMotion.syncGlideTracks(document.getElementById("main-content"), false);
+    }
   }
 
   function unmountProduct() {

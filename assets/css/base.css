@@ -110,9 +110,10 @@
   --shadow-soft: 0 2px 10px rgba(20, 36, 29, 0.05);
   --shadow-hover: 0 12px 28px rgba(20, 36, 29, 0.09);
   --shadow-elevated: 0 18px 40px rgba(20, 36, 29, 0.16);
-  --trans: 240ms cubic-bezier(0.22, 1, 0.36, 1);
-  --trans-fast: 140ms cubic-bezier(0.22, 1, 0.36, 1);
-  --trans-state: 160ms ease;
+  --trans: 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --trans-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --trans-state: 170ms cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
   accent-color: var(--accent-fill);
 }
@@ -146,9 +147,13 @@ body {
 }
 
 /* SHARED-ELEMENT VIEW TRANSITION (Shop / Home -> Product Detail Hero) */
+::view-transition {
+  pointer-events: none;
+}
+
 ::view-transition-group(product-hero-image) {
   animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 ::view-transition-old(product-hero-image),
@@ -158,6 +163,251 @@ body {
   object-fit: cover;
   border-radius: 16px;
   overflow: hidden;
+}
+
+/* SCOPED GROUP VIEW TRANSITION (Rice Kitchen Dish Filtering) */
+html.vt-filter-active {
+  view-transition-name: none;
+}
+
+.dish-card[data-product-id] {
+  view-transition-class: dish-filter-card;
+}
+
+::view-transition-group(.dish-filter-card) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-new(.dish-filter-card):only-child {
+  animation: vtCardEnter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+::view-transition-old(.dish-filter-card):only-child {
+  animation: vtCardExit 190ms ease-in both;
+}
+
+@keyframes vtCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes vtCardExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* UNIFIED GLIDING PILL TRACK (Compositor clip-path indicator across toggles, tabs, filters & nav) */
+:where(.glide-track) {
+  position: relative;
+  isolation: isolate;
+}
+
+.glide-track > button,
+.glide-track > a {
+  position: relative;
+  z-index: 1;
+}
+
+.glide-track > button:hover:not(:disabled),
+.glide-track > a:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.glide-track.glide-ready::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--glide-track-w, 100%);
+  height: var(--glide-track-h, 100%);
+  background: var(--glide-bg, var(--accent-fill));
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  clip-path: inset(
+    var(--glide-t, 0px)
+    var(--glide-r, 100%)
+    var(--glide-b, 0px)
+    var(--glide-l, 0px)
+    round var(--glide-radius, 999px)
+  );
+}
+
+.glide-track.glide-ready.glide-has-active::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .glide-track.glide-animated:not(.glide-no-anim)::before {
+    transition:
+      clip-path 300ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 180ms ease;
+  }
+
+  .glide-track.glide-animated > button,
+  .glide-track.glide-animated > a {
+    transition: color 140ms ease, background-color 140ms ease;
+  }
+
+  .glide-track.glide-animated > .btn-active,
+  .glide-track.glide-animated > .is-active,
+  .glide-track.glide-animated > .active {
+    transition: color 140ms ease 50ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glide-track > button,
+  .glide-track > a {
+    transition: none !important;
+  }
+}
+
+.glide-track.glide-ready > button:not(.btn-primary),
+.glide-track.glide-ready > a {
+  background: transparent;
+}
+
+.glide-track.glide-ready.glide-has-active > .btn-active,
+.glide-track.glide-ready.glide-has-active > .is-active,
+.glide-track.glide-ready.glide-has-active > .active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.glide-track.glide-ready.glide-has-active > .btn-active:hover:not(:disabled),
+.glide-track.glide-ready.glide-has-active > .is-active:hover:not(:disabled),
+.glide-track.glide-ready.glide-has-active > .active:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (forced-colors: active) {
+  .glide-track.glide-ready::before {
+    content: none;
+  }
+  .glide-track > .btn-active,
+  .glide-track > .is-active,
+  .glide-track > .active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* TACTILE MICRO-INTERACTIONS (Opt-in under prefers-reduced-motion: no-preference) */
+@keyframes badgePopSettle {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.07);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes tickSlideUp {
+  0% {
+    opacity: 0.35;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tickSlideDown {
+  0% {
+    opacity: 0.35;
+    transform: translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes noteRevealSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes metricPulseTint {
+  0% {
+    color: var(--gold-ink);
+  }
+  100% {
+    color: inherit;
+  }
+}
+
+@keyframes cartRowEnter {
+  0% {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .anim-badge-pop {
+    animation: badgePopSettle 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .anim-tick-up {
+    display: inline-block;
+    animation: tickSlideUp 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .anim-tick-down {
+    display: inline-block;
+    animation: tickSlideDown 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .anim-note-reveal {
+    animation: noteRevealSlide 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .anim-metric-refresh {
+    animation: metricPulseTint 340ms ease-out both;
+  }
+
+  .cart-item-row {
+    animation: cartRowEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+.btn-primary.is-added {
+  background: #143B2D;
+  border-color: #143B2D;
+  color: #FFFFFF;
 }
 
 body.modal-open {
@@ -231,16 +481,25 @@ main.page-main.page-enter {
   animation: pageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* SCROLL REVEAL ENTRANCE */
+/* SCROLL REVEAL ENTRANCE (Defaults visible if JS doesn't run; settles smoothly below the fold) */
 .reveal-item {
-  opacity: 0;
-  transform: translateY(14px);
-  transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 1;
+  transform: none;
 }
 
-.reveal-item.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-item.reveal-pending {
+    opacity: 0;
+    transform: translateY(12px);
+    transition:
+      opacity 360ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+      transform 360ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+  }
+
+  .reveal-item.reveal-pending.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* SKIP LINK & VISUALLY HIDDEN UTILITY */
@@ -328,14 +587,20 @@ button:hover:not(:disabled),
 .btn-link:hover {
   border-color: var(--accent);
   background: var(--bg-light);
-  transform: translateY(-1px);
   box-shadow: var(--shadow-soft);
 }
 
-button:active:not(:disabled),
-.btn-link:active {
-  transform: translateY(1px) scale(0.985);
-  box-shadow: none;
+@media (prefers-reduced-motion: no-preference) {
+  button:hover:not(:disabled),
+  .btn-link:hover {
+    transform: translateY(-1px);
+  }
+
+  button:active:not(:disabled),
+  .btn-link:active {
+    transform: translateY(1px) scale(0.985);
+    box-shadow: none;
+  }
 }
 
 button:focus-visible,
@@ -483,6 +748,8 @@ body.show-media-notes [data-media]::before {
   gap: 0.35rem;
   align-items: center;
   flex-wrap: wrap;
+  --glide-bg: #E8F0EC;
+  --glide-radius: 999px;
 }
 
 .nav-btn {
@@ -492,6 +759,7 @@ body.show-media-notes [data-media]::before {
   font-weight: 500;
   padding: 0.5rem 0.9rem;
   border-radius: 999px;
+  transition: color 180ms ease, background-color 180ms ease;
 }
 
 .nav-btn:hover {
@@ -661,7 +929,7 @@ body.show-media-notes [data-media]::before {
 
 /* TAB PANEL ENTRANCE */
 @keyframes panelFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0.35; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
