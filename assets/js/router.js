@@ -152,6 +152,26 @@
     );
   }
 
+  function collectAssetFingerprints(rootDoc) {
+    const set = [];
+    const nodes = rootDoc.querySelectorAll('link[rel="stylesheet"][href^="assets/"], script[src^="assets/"]');
+    for (let i = 0; i < nodes.length; i++) {
+      const attr = nodes[i].tagName === "LINK" ? nodes[i].getAttribute("href") : nodes[i].getAttribute("src");
+      if (attr) set.push(attr);
+    }
+    return set.sort().join("|");
+  }
+
+  function hasAssetVersionChanged(fetchedDoc) {
+    try {
+      const currentFp = collectAssetFingerprints(document);
+      const nextFp = collectAssetFingerprints(fetchedDoc);
+      return Boolean(currentFp && nextFp && currentFp !== nextFp);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function mountCurrentPage() {
     const data = readBootstrapData();
     const pageName = data.page || "home";
@@ -212,7 +232,7 @@
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, "text/html");
         const nextMain = doc.getElementById("main-content");
-        if (!nextMain || !mainEl) {
+        if (!nextMain || !mainEl || hasAssetVersionChanged(doc)) {
           window.location.href = urlKey;
           return;
         }

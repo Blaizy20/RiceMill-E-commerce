@@ -473,9 +473,6 @@
     setProdMediaMode("photo");
     wireRecipeTabs();
 
-    global.renderCookClip(document.getElementById("prod-cook-clip-container"), prod.dishId, {
-      compactChecklist: true
-    });
     updateProdMiniPot();
     setComparisonPercent(50);
     initComparisonSliderDrag();
@@ -483,10 +480,6 @@
 
   function unmountProduct() {
     resetRecipeYouTubePlayer();
-    const clip = document.getElementById("prod-cook-clip-container");
-    if (clip && typeof global.clearCookClipTimer === "function") {
-      global.clearCookClipTimer(clip);
-    }
     if (global.Pot3DStudio && typeof global.Pot3DStudio.dispose === "function") {
       global.Pot3DStudio.dispose(document.getElementById("prod-mini-pot-holder"));
     }

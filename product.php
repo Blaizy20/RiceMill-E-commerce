@@ -229,10 +229,6 @@ require_once __DIR__ . '/includes/header.php';
         <?php endif; ?>
       </div>
     </div>
-
-    <div class="recipe-companion-divider" aria-hidden="true"></div>
-
-    <div id="prod-cook-clip-container"></div>
   </section>
 
   <!-- 3. AI DISH DISCOVERY BRIDGE (ASK BUTIL) -->

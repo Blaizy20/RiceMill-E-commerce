@@ -156,7 +156,7 @@ function trim_variety_prefix(string $why, string $varietyName): string
   <!-- Dish and grain pairing -->
   <section id="kitchen-dishes-section" class="section-block">
     <h2 class="section-title">Dish &amp; Grain Pairing</h2>
-    <p class="section-sub">Filter by rice variety to isolate its matched Filipino dish, or open the voice-guided 5-step recipe walkthrough.</p>
+    <p class="section-sub">Filter by rice variety to isolate its matched Filipino dish, or watch its YouTube cooking tutorial.</p>
 
     <div id="kitchen-filter-bar" class="kitchen-filter-bar" role="group" aria-label="Filter dishes by rice variety">
       <button type="button" class="btn-active" aria-pressed="true" data-filter="all" onclick="playClick(); filterKitchenDishes('all')">All Varieties</button>
@@ -175,11 +175,11 @@ function trim_variety_prefix(string $why, string $varietyName): string
         $cleanWhy = trim_variety_prefix((string) $dish['why'], (string) $dish['varietyName']);
       ?>
         <article class="card dish-card" data-product-id="<?= h($dish['productId']) ?>">
-          <button
-            type="button"
-            class="dish-card-media-trigger"
-            aria-label="Open recipe walkthrough for <?= h($dish['name']) ?>"
-            onclick="playClick(); openKitchenClipModal('<?= h($dish['id']) ?>')">
+            <button
+              type="button"
+              class="dish-card-media-trigger"
+              aria-label="Watch recipe tutorial for <?= h($dish['name']) ?>"
+              onclick="playClick(); openKitchenClipModal('<?= h($dish['id']) ?>')">
             <div class="dish-card-media" data-kitchen-dish-id="<?= h($dish['id']) ?>" data-kitchen-dish-name="<?= h($dish['name']) ?>"></div>
           </button>
           <div class="dish-card-body">
@@ -194,7 +194,7 @@ function trim_variety_prefix(string $why, string $varietyName): string
             <div><span class="tag">Paired with <?= h($dish['varietyName']) ?></span></div>
             <p class="text-muted text-sm dish-card-why"><?= h($cleanWhy) ?></p>
             <div class="dish-card-footer">
-              <button type="button" class="btn-pill dish-clip-btn" onclick="playClick(); openKitchenClipModal('<?= h($dish['id']) ?>')">View Recipe Steps</button>
+              <button type="button" class="btn-pill dish-clip-btn" onclick="playClick(); openKitchenClipModal('<?= h($dish['id']) ?>')">Watch Recipe</button>
               <a href="shop.php?variety=<?= rawurlencode($dish['productId']) ?>" class="dish-shop-link">Shop Grain <span aria-hidden="true">&rarr;</span></a>
             </div>
           </div>
