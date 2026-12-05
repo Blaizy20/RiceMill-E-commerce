@@ -131,7 +131,7 @@ $clientBootstrap = array_merge([
             </svg>
           </span>
           <div class="chat-bubble chat-bubble-bot">
-            <p>Magandang araw! I'm Butil, the rice-grain mascot of <?= h(SITE_NAME) ?> in Balagtas, Bulacan. Tell me what you're cooking or whether you need 25 kg or 50 kg sacks, and I'll match you with the right Trishia or Alliah variety.</p>
+            <p>Hi! I'm Butil. Ask me about rice prices, water ratios, or dish ideas.</p>
           </div>
         </div>
       </div>

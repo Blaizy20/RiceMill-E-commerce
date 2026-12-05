@@ -300,7 +300,7 @@
       els.messages.replaceChildren();
       appendMessage(
         "bot",
-        "Magandang araw! I'm Butil, the rice-grain mascot of Jhosz Rice Mill in Balagtas, Bulacan. Tell me what you're cooking or whether you need 25 kg or 50 kg sacks, and I'll match you with the right Trishia or Alliah variety."
+        "Hi! I'm Butil. Ask me about rice prices, water ratios, or dish ideas."
       );
     }
     if (els.chips) els.chips.hidden = false;

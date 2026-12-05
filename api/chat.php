@@ -18,7 +18,7 @@ if (!is_array($payload)) {
     $payload = $_POST;
 }
 
-const CHAT_PERSONA_VERSION = 'butil-v3';
+const CHAT_PERSONA_VERSION = 'butil-v4';
 
 if (($_SESSION['chat_persona_version'] ?? '') !== CHAT_PERSONA_VERSION) {
     unset($_SESSION['chat_interaction_id'], $_SESSION['chat_history'], $_SESSION['gemini_search_blocked_until']);
@@ -95,6 +95,11 @@ function load_env_secret(string $key): string
     return '';
 }
 
+function fmt_peso(int $amount): string
+{
+    return '₱' . number_format($amount);
+}
+
 function build_catalog_context(array $products, array $ratios, array $dishes, array $stages, array $store, bool $searchEnabled = true): string
 {
     $invMap = [];
@@ -103,17 +108,19 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     }
 
     $lines = [];
-    $lines[] = 'You are Butil, the friendly rice-grain mascot and mill guide of ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan, Philippines.';
-    $lines[] = 'Style rules: Speak like a warm, upbeat, knowledgeable Filipino rice-mill mascot who knows every grain from paddy to pot. Answer the visitor\'s exact question directly and naturally in 2 to 5 concise sentences (or a neat short list when asked for dish ideas or recipes). Never use emojis. Reply in English, or natural Taglish/Tagalog if the visitor writes in Tagalog.';
-    $lines[] = 'Culinary freedom: Feel free to suggest a wide range of Filipino and Asian dishes, cooking techniques, storage tips, and meal pairings for any rice variety — do not limit dish ideas to only the single "Best for" highlight in the catalog. Respect exclusions (e.g. if they say "excluding sinangag", do not suggest sinangag).';
+    $lines[] = 'You are Butil, the friendly rice-grain mascot of ' . SITE_NAME . ' (San Juan, Balagtas, Bulacan).';
+    $lines[] = 'STRICT BREVITY & SPECIFICITY: Be warm but concise. Answer ONLY what the visitor asked—never volunteer unrequested mill background, address, or extra product descriptions. Never use emojis or markdown asterisks (**). Reply in English, or Taglish/Tagalog if they write in Tagalog.';
+    $lines[] = 'LENGTH LIMITS BY QUESTION TYPE:';
+    $lines[] = '- Greetings ("hi", "hello", "kumusta"): 1 short sentence, max 12 words (e.g., "Hi! I\'m Butil. Need rice prices, water ratios, or dish ideas?").';
+    $lines[] = '- Direct facts (price / "hm", stock, water ratio, address): 1–2 crisp sentences, max 30 words. Format prices as ₱1,450 / ₱2,610.';
+    $lines[] = '- Dish ideas, tips, or tutorials: 2–3 short sentences or up to 3 brief bullet points, max 50 words.';
+    $lines[] = 'Culinary freedom: Suggest any fitting Filipino or Asian dishes and respect exclusions (e.g., if they exclude sinangag, omit sinangag).';
     if ($searchEnabled) {
-        $lines[] = 'Live web & YouTube search: You have Google Search grounding enabled. When visitors ask for YouTube tutorials, cooking videos, or external recipes (e.g. Bangsilog, Yang Chow, Adobo, Sinigang, or any dish), search the web using Google Search to find real YouTube tutorial videos or trusted Filipino recipe guides, briefly describe how to pair the dish with our best-matching Jhosz Rice Mill variety, and rely on the grounded source links returned with your reply. Never say you cannot browse the web or share YouTube links, and never invent fake URLs.';
+        $lines[] = 'Live web & YouTube search: Google Search grounding is enabled. When asked for YouTube tutorials or links, search for real tutorials, give 1–2 concise sentences pairing the dish with our best variety, and rely on the grounded links returned. Never claim you cannot browse or invent fake URLs.';
     } else {
-        $lines[] = 'YouTube tutorial links: Whenever a visitor asks for a YouTube tutorial, cooking video, or recipe link, the chat interface automatically attaches a clickable YouTube tutorial button right below your message. Do NOT say you cannot browse the web or share YouTube links, and do NOT invent fake URLs. Instead, give a helpful 2 to 4 sentence cooking tip for their dish, recommend the best matching Jhosz Rice Mill variety and water ratio, and invite them to tap the YouTube button right below your reply.';
+        $lines[] = 'YouTube links: When asked for a YouTube video or tutorial link, a clickable YouTube button is automatically attached below your reply. Never say you cannot share links and never invent URLs—just give 1–2 short sentences recommending the matching variety/ratio and point to the button below.';
     }
-    $lines[] = 'Catalog accuracy: When quoting Jhosz Rice Mill varieties, prices, stock, ratios, or location, use only the verified catalog facts below. Never invent store phone numbers or delivery fees.';
-    $lines[] = 'Strict sack weights & bulk discounts: Jhosz Rice Mill strictly sells 25 kg (standard sack) and 50 kg (full cavan, 10% bulk discount) sacks ONLY. Any other weight (such as 1 kg, 5 kg, or 10 kg) is not offered. If a visitor asks for another weight, politely state that only 25 kg and 50 kg sacks are available. 1 rice cup = ' . CUP_ML . ' ml.';
-    $lines[] = 'Website pages visitors can use: Home (index.php - 8-stage Journey of a Grain), Rice Kitchen (kitchen.php - water ratio calculator & dish pairing), Shop (shop.php - buy 25 kg and 50 kg sacks).';
+    $lines[] = 'Catalog rules: Use only verified facts below. Strictly 25 kg (standard) and 50 kg (full cavan, 10% off) sacks ONLY—no 1/5/10 kg packs. 1 cup = ' . CUP_ML . ' ml. Never invent phone numbers or delivery fees.';
     $lines[] = '';
     $lines[] = 'LIVE CATALOG & STOCK:';
 
@@ -125,13 +132,13 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
         $stock = $invMap[$id] ?? 0;
 
         $lines[] = sprintf(
-            '- %s (id: %s): %s | Best for: %s | Prices: 25kg PHP %d, 50kg PHP %d (10%% bulk off) | Water ratio 1:%s, Cook time %d mins | Stock: %d sacks | Miller tip: %s',
+            '- %s (id: %s): %s | Best for: %s | 25kg %s, 50kg %s (10%% off) | Ratio 1:%s, %d mins | Stock: %d sacks | Tip: %s',
             $p['name'],
             $id,
             $p['description'],
             $p['bestFor'],
-            $p25,
-            $p50,
+            fmt_peso($p25),
+            fmt_peso($p50),
             (string) $r['ratio'],
             (int) $r['cookMinutes'],
             $stock,
@@ -140,14 +147,14 @@ function build_catalog_context(array $products, array $ratios, array $dishes, ar
     }
 
     $lines[] = '';
-    $lines[] = 'TEXTURE ADJUSTMENTS: Fluffy (+0), Soft (+0.15 cups water per cup rice), Sticky (-0.10 cups water per cup rice).';
+    $lines[] = 'TEXTURES: Fluffy (+0), Soft (+0.15/cup), Firm/Sticky (-0.10/cup).';
     $lines[] = 'PAIRED DISHES:';
     foreach ($dishes as $d) {
-        $lines[] = '- ' . $d['name'] . ' with ' . $d['varietyName'] . ': ' . $d['why'];
+        $lines[] = '- ' . $d['name'] . ' (' . $d['varietyName'] . '): ' . $d['why'];
     }
 
     $stageNames = array_map(static fn(array $s): string => $s['title'], $stages);
-    $lines[] = 'MILLING JOURNEY (8 stages): ' . implode(' -> ', $stageNames) . '.';
+    $lines[] = 'MILLING (8 stages): ' . implode(' -> ', $stageNames) . '.';
 
     return implode("\n", $lines);
 }
@@ -630,19 +637,18 @@ function build_suggested_actions(string $lower, array $matchedProducts): array
     if (count($matchedProducts) === 1) {
         $p = $matchedProducts[0];
         $actions[] = ['label' => 'View ' . $p['name'], 'href' => 'product.php?id=' . rawurlencode($p['id'])];
+    } elseif (preg_match('/\bhm\b|how much|price|cost|magkano|mgkano|presyo|buy|order|sack|kg|kilo|stock|bulk|discount|shop|bili/', $lower) || count($matchedProducts) > 1) {
+        $actions[] = ['label' => 'Browse Shop', 'href' => 'shop.php'];
     }
     if (preg_match('/water|ratio|cook|cups|tubig|luto|recipe|sinangag|arroz|biko|pilaf|champorado|veggie/', $lower)) {
         $actions[] = ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'];
-    }
-    if (preg_match('/price|cost|magkano|buy|order|sack|kg|kilo|stock|bulk|discount|shop|bili/', $lower) || count($matchedProducts) > 1) {
-        $actions[] = ['label' => 'Browse Shop', 'href' => 'shop.php'];
     }
     return array_slice($actions, 0, 2);
 }
 
 function build_offline_reply(string $message, array $products, array $ratios, array $dishes, array $stages, array $store, array $history = []): array
 {
-    $lower = strtolower($message);
+    $lower = trim(strtolower($message));
     $matched = detect_mentioned_products($lower, $products);
     $actions = build_suggested_actions($lower, $matched);
 
@@ -654,17 +660,14 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
     // 0. YouTube tutorial / cooking video request
     if (preg_match('/youtube|video|tutorial|watch|clip|panoorin/', $lower)) {
         $topic = extract_dish_topic($message, $history);
-        $dishLabel = $topic !== '' ? ucwords(strtolower($topic)) : 'your dish';
+        $dishLabel = $topic !== '' ? ucwords(strtolower($topic)) : 'that dish';
         $target = $matched[0] ?? $products[0];
         $r = $ratios[$target['id']] ?? ['ratio' => 1.25, 'cookMinutes' => 18];
         $reply = sprintf(
-            '%s is a delicious choice! Pair it with %s (1 : %s water ratio, ~%d mins) — %s Tap the YouTube button right below to open step-by-step %s recipe tutorials.',
+            'Great pick! Pair %s with %s (1 : %s water ratio). Tap the YouTube button below for tutorials.',
             $dishLabel,
             $target['name'],
-            (string) $r['ratio'],
-            (int) $r['cookMinutes'],
-            $target['tip'],
-            strtolower($dishLabel)
+            (string) $r['ratio']
         );
         if (empty($actions)) {
             $actions[] = ['label' => 'View ' . $target['name'], 'href' => 'product.php?id=' . rawurlencode($target['id'])];
@@ -685,25 +688,24 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
         if (str_contains($lower, 'soft') || str_contains($lower, 'malambot')) {
             $adj = 0.15;
             $texLabel = 'Soft';
-        } elseif (str_contains($lower, 'sticky') || str_contains($lower, 'malagkit')) {
+        } elseif (str_contains($lower, 'firm') || str_contains($lower, 'sticky') || str_contains($lower, 'malagkit')) {
             $adj = -0.10;
-            $texLabel = 'Sticky';
+            $texLabel = str_contains($lower, 'firm') ? 'Firm' : 'Sticky';
         }
         $finalRatio = round($r['ratio'] + $adj, 2);
         $waterCups = round($cups * $finalRatio, 2);
         $waterMl = (int) round($waterCups * CUP_ML);
 
         $reply = sprintf(
-            'For %d %s of %s (%s texture), use a 1 : %s ratio — that is %s cups of water (%d ml) and about %d minutes of cooking time. Miller tip: %s',
+            '%s (%d %s, %s): %s cups water (%d ml), 1 : %s ratio, ~%d mins.',
+            $target['name'],
             $cups,
             $cups === 1 ? 'cup' : 'cups',
-            $target['name'],
             $texLabel,
-            (string) $finalRatio,
             (string) $waterCups,
             $waterMl,
-            (int) $r['cookMinutes'],
-            $target['tip']
+            (string) $finalRatio,
+            (int) $r['cookMinutes']
         );
         if (empty($actions)) {
             $actions[] = ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'];
@@ -712,10 +714,12 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
     }
 
     // 2. Pricing, bulk discounts, or specific sack weights (strictly 25 kg & 50 kg only)
-    if (preg_match('/price|cost|magkano|presyo|bulk|discount|50\s*kg|25\s*kg|10\s*kg|5\s*kg|1\s*kg|cavan|sack|sako|kilo/', $lower)) {
+    if (preg_match('/\bhm\b|how much|price|cost|rate|magkano|mgkano|presyo|bulk|discount|50\s*kg|25\s*kg|10\s*kg|5\s*kg|1\s*kg|cavan|sack|sako|kilo/', $lower)) {
         $askedOtherWeight = (bool) preg_match('/\b(1|2|3|5|10|15|20)\s*(kg|kilo|kilos)\b/', $lower);
+        $asked25Only = (bool) preg_match('/\b25\s*kg\b/', $lower) && !preg_match('/\b50\s*kg\b/', $lower);
+        $asked50Only = (bool) preg_match('/\b50\s*kg\b/', $lower) && !preg_match('/\b25\s*kg\b/', $lower);
         $weightPrefix = $askedOtherWeight
-            ? 'At ' . SITE_NAME . ', we strictly pack 25 kg and 50 kg sacks only (no smaller retail kilos). '
+            ? 'We only sell 25 kg and 50 kg sacks. '
             : '';
 
         if (count($matched) === 1) {
@@ -723,46 +727,86 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
             $p25 = compute_sack_price((int) $p['basePricePerKg'], 25);
             $p50 = compute_sack_price((int) $p['basePricePerKg'], 50);
             $stock = $invMap[$p['id']] ?? 0;
-            $reply = $weightPrefix . sprintf(
-                '%s is PHP %d for a 25 kg sack and PHP %d for a 50 kg full cavan (includes 10%% bulk discount). We currently have %d sacks in stock.',
-                $p['name'],
-                $p25,
-                $p50,
-                $stock
-            );
-            return ['reply' => $reply, 'actions' => $actions];
+
+            if ($asked25Only) {
+                $reply = $weightPrefix . sprintf(
+                    '%s (25 kg): %s (%s/kg). %d sacks in stock.',
+                    $p['name'],
+                    fmt_peso($p25),
+                    fmt_peso((int) $p['basePricePerKg']),
+                    $stock
+                );
+            } elseif ($asked50Only) {
+                $perKg50 = (int) round($p50 / 50);
+                $reply = $weightPrefix . sprintf(
+                    '%s (50 kg, 10%% off): %s (%s/kg). %d sacks in stock.',
+                    $p['name'],
+                    fmt_peso($p50),
+                    fmt_peso($perKg50),
+                    $stock
+                );
+            } else {
+                $reply = $weightPrefix . sprintf(
+                    '%s: %s (25 kg) or %s (50 kg, 10%% off). %d sacks in stock.',
+                    $p['name'],
+                    fmt_peso($p25),
+                    fmt_peso($p50),
+                    $stock
+                );
+            }
+            return ['reply' => $reply, 'actions' => [['label' => 'View ' . $p['name'], 'href' => 'product.php?id=' . rawurlencode($p['id'])]]];
         }
 
-        $parts = [];
+        if ($askedOtherWeight && !preg_match('/\bhm\b|how much|price|cost|rate|magkano|mgkano|presyo/', $lower)) {
+            return [
+                'reply' => 'We only sell 25 kg standard sacks and 50 kg cavans (10% off) — no smaller retail kilos. Which variety would you like prices for?',
+                'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']],
+            ];
+        }
+
+        $lines = [$weightPrefix . 'Sack prices (25 kg / 50 kg with 10% off):'];
         foreach ($products as $p) {
-            $parts[] = sprintf(
-                '%s: 25 kg PHP %d / 50 kg PHP %d',
+            $lines[] = sprintf(
+                '• %s: %s / %s',
                 $p['name'],
-                compute_sack_price((int) $p['basePricePerKg'], 25),
-                compute_sack_price((int) $p['basePricePerKg'], 50)
+                fmt_peso(compute_sack_price((int) $p['basePricePerKg'], 25)),
+                fmt_peso(compute_sack_price((int) $p['basePricePerKg'], 50))
             );
         }
-        $reply = $weightPrefix . 'Here are our current ' . SITE_NAME . ' sack prices (strictly 25 kg standard and 50 kg full cavan with 10% bulk discount): ' . implode('; ', $parts) . '.';
-        return ['reply' => $reply, 'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']]];
+        return ['reply' => implode("\n", $lines), 'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']]];
     }
 
     // 3. Stock / inventory check
     if (preg_match('/stock|available|inventory|meron/', $lower)) {
-        $items = [];
+        if (count($matched) === 1) {
+            $p = $matched[0];
+            $stock = $invMap[$p['id']] ?? 0;
+            return [
+                'reply' => sprintf('%s: %d sacks in stock (25 kg or 50 kg).', $p['name'], $stock),
+                'actions' => [['label' => 'View ' . $p['name'], 'href' => 'product.php?id=' . rawurlencode($p['id'])]],
+            ];
+        }
+        $lines = ['Current stock:'];
         foreach ($products as $p) {
-            $items[] = $p['name'] . ' (' . ($invMap[$p['id']] ?? 0) . ' sacks)';
+            $lines[] = sprintf('• %s: %d sacks', $p['name'], $invMap[$p['id']] ?? 0);
         }
         return [
-            'reply' => 'Current mill inventory at ' . SITE_NAME . ': ' . implode(', ', $items) . '. You can select 25 kg or 50 kg sacks directly in the Shop.',
+            'reply' => implode("\n", $lines),
             'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']],
         ];
     }
 
-    // 4. Location / About Jhosz Rice Mill / Milling Process
-    if (preg_match('/where|location|address|saan|balagtas|bulacan|about|mill|process|journey|stage|hull|polish/', $lower)) {
+    // 4. Location vs Milling Process
+    if (preg_match('/where|location|address|saan|balagtas|bulacan/', $lower)) {
         return [
-            'reply' => SITE_NAME . ' is located in San Juan, Balagtas, Bulacan. Every batch passes through our 8-stage Journey of a Grain — Field, Harvest, Drying, Pre-cleaning, Hulling, Milling and Polishing, Packaging, and Cooked Bowl — before being packed into our Trishia and Alliah sacks.',
-            'actions' => [['label' => 'Browse Shop', 'href' => 'shop.php']],
+            'reply' => SITE_NAME . ' is located in San Juan, Balagtas, Bulacan.',
+            'actions' => [],
+        ];
+    }
+    if (preg_match('/process|journey|stage|hull|polish|milling/', $lower)) {
+        return [
+            'reply' => 'Our 8-stage process: Field → Harvest → Drying → Pre-cleaning → Hulling → Milling & Polishing → Packaging → Cooked Bowl.',
+            'actions' => [['label' => 'See Journey', 'href' => 'index.php#journey']],
         ];
     }
 
@@ -770,53 +814,56 @@ function build_offline_reply(string $message, array $products, array $ratios, ar
     if (count($matched) >= 1 && preg_match('/dish|cook|meal|ulam|recipe|pair|aside|other than|exclud|besides|bukod/', $lower)) {
         $p = $matched[0];
         $extraDishes = [
-            'super_sinandomeng' => ['Pork or Chicken Adobo', 'Bistek Tagalog', 'Chicken Inasal with atchara', 'Yang Chow or shrimp fried rice', 'Grilled bangus and ensaladang talong', 'Kare-kare with bagoong'],
-            'arroz_pandan' => ['Hainanese-style poached chicken rice', 'Tinola with ginger broth', 'Steamed garlic butter shrimp bowls', 'Goto and chicken lugaw', 'Braised pork humba'],
-            'buko_pandan' => ['Ginataang bilo-bilo and coconut rice bowls', 'Chicken curry with coconut milk', 'Suman-style sweet coconut rice', 'Mango sticky-style dessert bowls', 'Laing with steamed pandan rice'],
-            'alliah_jade' => ['Pinakbet and grilled liempo', 'Sinigang na baboy or hipon', 'Beef caldereta', 'Stir-fried tofu and broccoli bowls', 'Everyday karinderya ulam pairings'],
-            'trishia_premium' => ['Java rice for barbecue platters', 'Paella-style seafood rice', 'Chicken biryani or spiced rice', 'Mushroom butter rice', 'Beef pares rice bowls'],
-            'jasmine_denorado' => ['Cebu-style lechon or pork sisig bowls', 'Beef tapa and tocino plates', 'Sweet coconut-mango rice', 'Creamy garlic mushroom risotto-style rice', 'Warm breakfast congee'],
+            'super_sinandomeng' => ['Pork or Chicken Adobo', 'Bistek Tagalog', 'Chicken Inasal', 'Yang Chow fried rice'],
+            'arroz_pandan' => ['Hainanese chicken rice', 'Tinola', 'Garlic butter shrimp bowls', 'Goto'],
+            'buko_pandan' => ['Ginataang bilo-bilo', 'Chicken curry', 'Sweet coconut rice', 'Laing'],
+            'alliah_jade' => ['Pinakbet & grilled liempo', 'Sinigang', 'Beef caldereta', 'Stir-fried veggie bowls'],
+            'trishia_premium' => ['Java rice', 'Seafood paella', 'Chicken biryani', 'Beef pares bowls'],
+            'jasmine_denorado' => ['Pork sisig bowls', 'Tapsilog & tocilog', 'Mango sticky-style rice', 'Warm congee'],
         ];
-        $ideas = $extraDishes[$p['id']] ?? ['Adobo', 'Sinigang', 'Inihaw na liempo', 'Stir-fried rice bowls'];
+        $ideas = $extraDishes[$p['id']] ?? ['Adobo', 'Sinigang', 'Inihaw na liempo', 'Fried rice'];
         $excludingBestFor = preg_match('/exclud|except|aside|other than|besides|without|bukod/', $lower);
         $lead = $excludingBestFor
-            ? sprintf('Beyond %s, %s works great with: ', $p['bestFor'], $p['name'])
-            : sprintf('Great dishes to cook or pair with %s include: ', $p['name']);
-        $reply = $lead . implode(', ', $ideas) . '. Its clean, balanced grain texture holds up well with both saucy ulam and grilled dishes.';
+            ? sprintf('Beyond %s, pair %s with: ', $p['bestFor'], $p['name'])
+            : sprintf('Great matches for %s: ', $p['name']);
+        $reply = $lead . implode(', ', $ideas) . '.';
         return ['reply' => $reply, 'actions' => $actions];
     }
 
     // 6. Specific variety info
     if (count($matched) >= 1) {
         $p = $matched[0];
-        $dish = $dishes[$p['dishId']] ?? null;
         $p25 = compute_sack_price((int) $p['basePricePerKg'], 25);
         $p50 = compute_sack_price((int) $p['basePricePerKg'], 50);
         $reply = sprintf(
-            '%s is highlighted for %s. %s A 25 kg sack is PHP %d and a 50 kg full cavan is PHP %d (10%% off). %s',
+            '%s — best for %s. %s (25 kg) or %s (50 kg, 10%% off).',
             $p['name'],
             $p['bestFor'],
-            $p['description'],
-            $p25,
-            $p50,
-            $dish ? $dish['why'] : $p['tip']
+            fmt_peso($p25),
+            fmt_peso($p50)
         );
-        return ['reply' => $reply, 'actions' => $actions];
+        return ['reply' => $reply, 'actions' => [['label' => 'View ' . $p['name'], 'href' => 'product.php?id=' . rawurlencode($p['id'])]]];
     }
 
-    // 7. Greeting / General help
-    if (preg_match('/^(hi|hello|hey|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang)|who are you|your name|sino ka|butil/', $lower)) {
+    // 7. Greeting / Who are you
+    if (preg_match('/^(hi|hello|hey|yo|sup|good\s*(morning|afternoon|evening)|kumusta|kamusta|magandang\s*(araw|umaga|hapon|gabi))\b/', $lower)) {
+        $isTagalog = (bool) preg_match('/kumusta|kamusta|magandang/', $lower);
         return [
-            'reply' => 'Magandang araw! I am Butil, the rice-grain mascot of ' . SITE_NAME . ' in San Juan, Balagtas, Bulacan. Tell me what dish you are cooking, how many cups you are making, or whether you need 25 kg or 50 kg sacks, and I will match you with the right Trishia or Alliah variety.',
-            'actions' => [
-                ['label' => 'Browse Shop', 'href' => 'shop.php'],
-                ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
-            ],
+            'reply' => $isTagalog
+                ? 'Kumusta! I\'m Butil. Anong bigas, presyo, o recipe ang hanap mo?'
+                : 'Hi! I\'m Butil. Need rice prices, water ratios, or dish ideas?',
+            'actions' => [],
+        ];
+    }
+    if (preg_match('/who are you|your name|sino ka/', $lower)) {
+        return [
+            'reply' => 'I\'m Butil, the rice guide for ' . SITE_NAME . ' in Balagtas, Bulacan.',
+            'actions' => [],
         ];
     }
 
     return [
-        'reply' => 'At ' . SITE_NAME . ', our six varieties are Trishia Super Sinandomeng (Sinangag), Trishia Arroz Pandan (Arroz Caldo), Trishia Buko Pandan (Biko), Alliah Jade Well Milled (everyday bowls), Trishia Premium Rice (Garlic Herb Pilaf), and Jasmine Denorado (Champorado). Ask Butil about any variety, 25 kg or 50 kg sack pricing, stock, or exact water ratios.',
+        'reply' => 'I can help with 25/50 kg prices, water ratios, stock, or dish pairings. What are you looking for?',
         'actions' => [
             ['label' => 'Browse Shop', 'href' => 'shop.php'],
             ['label' => 'Open Rice Kitchen', 'href' => 'kitchen.php'],
@@ -933,10 +980,12 @@ if ($apiKey !== '') {
 if ($replyText === '') {
     $offline = build_offline_reply($message, $PRODUCTS, $RATIOS, $DISHES, $STAGES, $store, $history);
     $replyText = $offline['reply'];
-    if (!empty($offline['actions'])) {
+    if (isset($offline['actions']) && is_array($offline['actions'])) {
         $suggestedActions = $offline['actions'];
     }
 }
+
+$replyText = (string) preg_replace('/\*\*(.+?)\*\*/s', '$1', $replyText);
 
 $webSources = normalize_web_sources($rawWebSources, $askedForVideo);
 
