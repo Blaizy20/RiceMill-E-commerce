@@ -13,8 +13,8 @@ $defaultSize = DEFAULT_SACK_SIZE;
 
 <section class="container shop-section">
   <header class="shop-page-header">
-    <h1 class="section-title"><?= h(SITE_NAME) ?> Shop</h1>
-    <p class="section-sub">Freshly milled Bulacan rice available in 25 kg and 50 kg sacks.</p>
+    <h1 class="section-title" id="shop-page-title" tabindex="-1"><?= h(SITE_NAME) ?> Shop</h1>
+    <p class="section-sub">Freshly milled Bulacan rice available in 25 kg and 50 kg sacks. Tap any rice sack to explore cooking guides and details.</p>
   </header>
 
   <div id="shop-products-grid" class="grid-3 shop-grid">
@@ -22,14 +22,16 @@ $defaultSize = DEFAULT_SACK_SIZE;
       $price = compute_sack_price((int) $prod['basePricePerKg'], $defaultSize);
       $perKg = format_per_kg_rate((int) $prod['basePricePerKg'], $defaultSize);
       $sackImg = (string) ($prod['sackPhoto'] ?? '');
-      $previewVid = (string) ($prod['previewVideo'] ?? '');
+      $detailHref = 'product.php?id=' . rawurlencode($prod['id']);
     ?>
       <article class="card shop-card" id="shop-card-<?= h($prod['id']) ?>">
-        <div
-          class="shop-card-media"
+        <a
+          href="<?= h($detailHref) ?>"
+          class="shop-card-media shop-card-media-link"
           id="shop-media-<?= h($prod['id']) ?>"
           data-sack-size="<?= (int) $defaultSize ?>"
-          data-preview-active="false">
+          data-transition-product="<?= h($prod['id']) ?>"
+          aria-label="View details for <?= h($prod['name']) ?>">
           <img
             src="<?= h($sackImg) ?>"
             alt="<?= h($prod['name']) ?> rice sack"
@@ -37,34 +39,20 @@ $defaultSize = DEFAULT_SACK_SIZE;
             loading="eager"
             <?= $idx === 0 ? 'fetchpriority="high"' : '' ?>
             decoding="async">
-          <video
-            class="shop-card-preview-video"
-            id="shop-preview-video-<?= h($prod['id']) ?>"
-            data-src="<?= h($previewVid) ?>"
-            poster="<?= h($sackImg) ?>"
-            muted
-            loop
-            playsinline
-            preload="none"
-            hidden></video>
-          <button
-            type="button"
-            class="shop-preview-pill"
-            id="shop-preview-btn-<?= h($prod['id']) ?>"
-            aria-pressed="false"
-            aria-label="Preview milling video for <?= h($prod['name']) ?>"
-            onclick="playClick(); toggleShopVideoPreview('<?= h($prod['id']) ?>')">
-            <svg class="shop-preview-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-              <polygon points="2,1 9,5 2,9" fill="currentColor"/>
-            </svg>
-            <span class="shop-preview-label">Preview</span>
-          </button>
+          <span class="shop-media-cta-cue" aria-hidden="true">View details &rarr;</span>
           <span class="shop-weight-badge" id="shop-weight-badge-<?= h($prod['id']) ?>"><?= (int) $defaultSize ?> kg</span>
-        </div>
+        </a>
 
         <div class="shop-card-body">
           <div class="shop-card-head">
-            <h2 class="section-heading-sm shop-card-title"><?= h($prod['name']) ?></h2>
+            <h2 class="section-heading-sm shop-card-title">
+              <a
+                href="<?= h($detailHref) ?>"
+                class="shop-card-title-link"
+                data-transition-product="<?= h($prod['id']) ?>">
+                <?= h($prod['name']) ?>
+              </a>
+            </h2>
             <span class="tag">Best for: <?= h($prod['bestFor']) ?></span>
           </div>
 
@@ -92,7 +80,10 @@ $defaultSize = DEFAULT_SACK_SIZE;
           </div>
 
           <div class="shop-card-actions">
-            <a href="product.php?id=<?= rawurlencode($prod['id']) ?>" class="btn-link shop-btn-details">View Details</a>
+            <a
+              href="<?= h($detailHref) ?>"
+              class="btn-link shop-btn-details"
+              data-transition-product="<?= h($prod['id']) ?>">View Details</a>
             <button type="button" class="btn-primary shop-btn-cart" onclick="addToCartFromShop(this, '<?= h($prod['id']) ?>')">Add to Cart</button>
           </div>
         </div>

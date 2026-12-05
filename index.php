@@ -50,7 +50,7 @@ require_once __DIR__ . '/includes/header.php';
 
   <div id="home-varieties-grid" class="varieties-grid" data-media="Sample visuals - each sack graphic will be replaced with studio sack photography">
     <?php foreach ($PRODUCTS as $prod): ?>
-      <a href="product.php?id=<?= rawurlencode($prod['id']) ?>" class="variety-card" aria-label="Inspect <?= h($prod['name']) ?>">
+      <a href="product.php?id=<?= rawurlencode($prod['id']) ?>" class="variety-card" data-transition-product="<?= h($prod['id']) ?>" aria-label="Inspect <?= h($prod['name']) ?>">
         <div class="variety-card-media" data-home-sack-variety="<?= h($prod['id']) ?>" data-home-sack-name="<?= h($prod['name']) ?>"></div>
         <div class="variety-card-body">
           <h3 class="variety-mini-name"><?= h($prod['name']) ?></h3>

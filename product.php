@@ -36,7 +36,7 @@ require_once __DIR__ . '/includes/header.php';
 
 <div class="container product-page-container">
   <nav class="prod-breadcrumb" aria-label="Breadcrumb">
-    <a href="shop.php" class="prod-back-link">
+    <a href="shop.php" class="prod-back-link" data-back-product="<?= h($product['id']) ?>">
       <span aria-hidden="true">&larr;</span>
       <span>Back to Shop</span>
     </a>
@@ -45,23 +45,23 @@ require_once __DIR__ . '/includes/header.php';
   <!-- 1. ELEVATED PRODUCT HERO -->
   <section class="prod-hero-section">
     <div class="prod-hero-grid">
-      <div class="prod-media-card" id="prod-hero-media-box" data-media-mode="video" data-sack-size="<?= (int) $defaultSize ?>">
+      <div class="prod-media-card" id="prod-hero-media-box" data-media-mode="photo" data-sack-size="<?= (int) $defaultSize ?>">
         <div class="prod-media-switcher" role="group" aria-label="Switch product media view">
           <button
             type="button"
-            id="prod-mode-video-btn"
+            id="prod-mode-photo-btn"
             class="prod-media-tab is-active"
             aria-pressed="true"
-            onclick="playClick(); setProdMediaMode('video')">
-            Product Video
+            onclick="playClick(); setProdMediaMode('photo')">
+            Sack Photo
           </button>
           <button
             type="button"
-            id="prod-mode-photo-btn"
+            id="prod-mode-video-btn"
             class="prod-media-tab"
             aria-pressed="false"
-            onclick="playClick(); setProdMediaMode('photo')">
-            Sack Photo
+            onclick="playClick(); setProdMediaMode('video')">
+            Mill Process Clip
           </button>
         </div>
 
@@ -83,15 +83,14 @@ require_once __DIR__ . '/includes/header.php';
             muted
             loop
             playsinline
-            preload="metadata"></video>
+            preload="none"></video>
 
           <span class="shop-weight-badge prod-hero-weight-badge" id="prod-hero-weight-badge"><?= (int) $defaultSize ?> kg</span>
 
           <div class="prod-video-overlay-bar" id="prod-video-controls">
-            <button type="button" class="prod-vid-icon-btn" id="prod-vid-play-btn" aria-label="Pause product video" onclick="playClick(); toggleProdHeroVideo()">
+            <button type="button" class="prod-vid-icon-btn" id="prod-vid-play-btn" aria-label="Play mill process clip" onclick="playClick(); toggleProdHeroVideo()">
               <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-                <rect x="2" y="1" width="2.2" height="8" rx="0.6" fill="currentColor"/>
-                <rect x="5.8" y="1" width="2.2" height="8" rx="0.6" fill="currentColor"/>
+                <polygon points="2,1 9,5 2,9" fill="currentColor"/>
               </svg>
             </button>
             <div
@@ -99,14 +98,14 @@ require_once __DIR__ . '/includes/header.php';
               id="prod-vid-scrubber"
               role="slider"
               tabindex="0"
-              aria-label="Product video progress"
+              aria-label="Mill process video progress"
               aria-valuemin="0"
               aria-valuemax="10"
               aria-valuenow="0">
               <div class="prod-vid-rail"><div class="prod-vid-fill" id="prod-vid-fill"></div></div>
             </div>
             <span class="prod-vid-time" id="prod-vid-time">0:00 / 0:10</span>
-            <button type="button" class="prod-vid-icon-btn" id="prod-vid-mute-btn" aria-label="Unmute product video" onclick="playClick(); toggleProdHeroMute()">
+            <button type="button" class="prod-vid-icon-btn" id="prod-vid-mute-btn" aria-label="Unmute mill process clip" onclick="playClick(); toggleProdHeroMute()">
               <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M2 6 H5 L9 2 V14 L5 10 H2 Z M11.5 5.5 L15 10.5 M15 5.5 L11.5 10.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
               </svg>
@@ -117,7 +116,7 @@ require_once __DIR__ . '/includes/header.php';
 
       <div class="prod-buy-panel">
         <div class="prod-title-group">
-          <h1 class="prod-hero-title" id="prod-title"><?= h($product['name']) ?></h1>
+          <h1 class="prod-hero-title" id="prod-title" tabindex="-1"><?= h($product['name']) ?></h1>
           <span class="tag prod-bestfor-pill" id="prod-bestfor-tag">Best for: <?= h($product['bestFor']) ?></span>
         </div>
 
@@ -166,103 +165,74 @@ require_once __DIR__ . '/includes/header.php';
         <h2 class="section-heading-md">Cook with this rice: <span id="prod-dish-title"><?= h($dish['name']) ?></span></h2>
         <p id="prod-dish-why" class="text-muted recipe-theater-sub"><?= h($dish['why']) ?></p>
       </div>
-
-      <div class="recipe-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Recipe presentation modes">
-        <button
-          type="button"
-          id="tab-recipe-video"
-          class="recipe-tab-btn"
-          role="tab"
-          aria-selected="true"
-          focusgroupstart
-          onclick="playClick(); selectRecipeTab('video')">
-          Watch Recipe Video
-        </button>
-        <button
-          type="button"
-          id="tab-guided-steps"
-          class="recipe-tab-btn"
-          role="tab"
-          aria-selected="false"
-          onclick="playClick(); selectRecipeTab('steps')">
-          <span class="recipe-tab-desktop-only">Interactive </span>Guided Steps (Voice)
-        </button>
-      </div>
     </header>
 
-    <div class="recipe-tab-panels">
-      <div id="panel-recipe-video" role="tabpanel" aria-labelledby="tab-recipe-video">
-        <div class="recipe-tab-inner">
-          <div
-            class="recipe-video-stage"
-            id="prod-recipe-video-stage"
-            data-youtube-id="<?= h((string) ($recipeVideo['youtubeId'] ?? '')) ?>"
-            data-video-title="<?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?>"
-            data-video-src="<?= h((string) ($recipeVideo['src'] ?? '')) ?>"
-            data-video-poster="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>">
-            <?php if (($recipeVideo['type'] ?? '') === 'youtube' && !empty($recipeVideo['youtubeId'])): ?>
-              <button
-                type="button"
-                class="recipe-yt-facade"
-                id="prod-recipe-yt-facade"
-                aria-label="Play <?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> YouTube tutorial"
-                onclick="playClick(); loadRecipeYouTubePlayer()">
-                <img
-                  src="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>"
-                  alt="<?= h($dish['name']) ?> recipe video preview"
-                  class="recipe-yt-poster"
-                  loading="eager"
-                  decoding="async">
-                <span class="recipe-yt-scrim" aria-hidden="true"></span>
-                <span class="recipe-yt-play-center">
-                  <span class="recipe-yt-play-circle" aria-hidden="true">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                      <polygon points="8,5 20,12 8,19" fill="currentColor"/>
-                    </svg>
-                  </span>
-                  <span class="recipe-yt-play-label">Play Recipe Tutorial</span>
-                  <span class="recipe-yt-play-meta"><?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> &middot; <?= h((string) ($recipeVideo['channel'] ?? 'YouTube')) ?></span>
-                </span>
-              </button>
-            <?php else: ?>
-              <video
-                id="prod-recipe-video-el"
-                class="recipe-video-el"
-                src="<?= h((string) ($recipeVideo['src'] ?? '')) ?>"
-                poster="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>"
-                controls
-                playsinline
-                preload="metadata">
-                Your browser does not support HTML5 video playback.
-              </video>
-            <?php endif; ?>
-          </div>
-
-          <div class="recipe-video-footer">
-            <span class="text-muted text-sm">
-              Paired with <strong><?= h($product['name']) ?></strong>
-              <?php if (!empty($recipeVideo['watchUrl'])): ?>
-                &middot;
-                <a
-                  href="<?= h((string) $recipeVideo['watchUrl']) ?>"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="recipe-yt-ext-link">Open on YouTube <span aria-hidden="true">&#8599;</span></a>
-              <?php endif; ?>
+    <div class="recipe-video-block">
+      <div
+        class="recipe-video-stage"
+        id="prod-recipe-video-stage"
+        data-youtube-id="<?= h((string) ($recipeVideo['youtubeId'] ?? '')) ?>"
+        data-video-title="<?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?>"
+        data-video-src="<?= h((string) ($recipeVideo['src'] ?? '')) ?>"
+        data-video-poster="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>">
+        <?php if (($recipeVideo['type'] ?? '') === 'youtube' && !empty($recipeVideo['youtubeId'])): ?>
+          <button
+            type="button"
+            class="recipe-yt-facade"
+            id="prod-recipe-yt-facade"
+            aria-label="Play <?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> YouTube tutorial"
+            onclick="playClick(); loadRecipeYouTubePlayer()">
+            <img
+              src="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>"
+              data-fallback-src="<?= h((string) ($recipeVideo['fallbackPoster'] ?? '')) ?>"
+              data-local-src="<?= h((string) ($recipeVideo['localPoster'] ?? '')) ?>"
+              alt="<?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> YouTube thumbnail"
+              class="recipe-yt-poster"
+              loading="eager"
+              decoding="async"
+              onerror="if(!this.dataset.fb1){this.dataset.fb1='1';this.src=this.dataset.fallbackSrc||this.dataset.localSrc;}else if(!this.dataset.fb2&&this.dataset.localSrc){this.dataset.fb2='1';this.src=this.dataset.localSrc;}">
+            <span class="recipe-yt-scrim" aria-hidden="true"></span>
+            <span class="recipe-yt-play-center">
+              <span class="recipe-yt-play-circle" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <polygon points="8,5 20,12 8,19" fill="currentColor"/>
+                </svg>
+              </span>
+              <span class="recipe-yt-play-label">Play Recipe Video</span>
+              <span class="recipe-yt-play-meta"><?= h((string) ($recipeVideo['title'] ?? $dish['name'])) ?> &middot; <?= h((string) ($recipeVideo['channel'] ?? 'YouTube')) ?></span>
             </span>
-            <button type="button" class="recipe-switch-link" onclick="playClick(); selectRecipeTab('steps')">
-              Prefer voice-guided steps? Switch to Guided Steps <span aria-hidden="true">&rarr;</span>
-            </button>
-          </div>
-        </div>
+          </button>
+        <?php else: ?>
+          <video
+            id="prod-recipe-video-el"
+            class="recipe-video-el"
+            src="<?= h((string) ($recipeVideo['src'] ?? '')) ?>"
+            poster="<?= h((string) ($recipeVideo['poster'] ?? '')) ?>"
+            controls
+            playsinline
+            preload="metadata">
+            Your browser does not support HTML5 video playback.
+          </video>
+        <?php endif; ?>
       </div>
 
-      <div id="panel-guided-steps" role="tabpanel" aria-labelledby="tab-guided-steps" hidden="until-found">
-        <div class="recipe-tab-inner">
-          <div id="prod-cook-clip-container"></div>
-        </div>
+      <div class="recipe-video-footer">
+        <span class="text-muted text-sm">
+          Video tutorial with full audio &middot; Paired with <strong><?= h($product['name']) ?></strong>
+        </span>
+        <?php if (!empty($recipeVideo['watchUrl'])): ?>
+          <a
+            href="<?= h((string) $recipeVideo['watchUrl']) ?>"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="recipe-yt-ext-link">Open on YouTube <span aria-hidden="true">&#8599;</span></a>
+        <?php endif; ?>
       </div>
     </div>
+
+    <div class="recipe-companion-divider" aria-hidden="true"></div>
+
+    <div id="prod-cook-clip-container"></div>
   </section>
 
   <!-- 3. AI DISH DISCOVERY BRIDGE (ASK BUTIL) -->

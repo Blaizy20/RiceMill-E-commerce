@@ -318,9 +318,18 @@
   }
 
   function clearCookClipTimer(containerElement) {
-    if (containerElement && containerElement._clipInterval) {
+    if (!containerElement) return;
+    if (containerElement._clipInterval) {
       clearInterval(containerElement._clipInterval);
       containerElement._clipInterval = null;
+    }
+    if (containerElement._clipTimeout) {
+      clearTimeout(containerElement._clipTimeout);
+      containerElement._clipTimeout = null;
+    }
+    if (containerElement._clipWatchdog) {
+      clearTimeout(containerElement._clipWatchdog);
+      containerElement._clipWatchdog = null;
     }
   }
 
@@ -330,29 +339,31 @@
     global.cancelSpeech();
 
     const opts = options || {};
+    const compactChecklist = Boolean(opts.compactChecklist);
     const dishes = (global.RICEMILL_DATA && global.RICEMILL_DATA.dishes) || {};
     const mediaFiles = (global.RICEMILL_DATA && global.RICEMILL_DATA.mediaFiles) || {};
     const dish = dishes[dishId] || dishes.sinangag;
     if (!dish) return;
 
     const dishPhoto = dish.photo || mediaFiles["dish-" + dish.id] || ("assets/img/dishes/" + dish.id + ".jpg");
-    const steps = dish.steps;
-    let totalSeconds = 0;
-    const stepStartTimes = [];
-    for (let i = 0; i < steps.length; i++) {
-      stepStartTimes.push(totalSeconds);
-      totalSeconds += steps[i].seconds;
-    }
+    const recipeVideo = dish.recipeVideo || {};
+    const steps = dish.steps || [];
+    if (steps.length === 0) return;
 
     const state = {
       playing: false,
-      elapsed: 0,
       currentStepIdx: 0,
-      autoVoice: false,
+      autoVoice: compactChecklist ? Boolean(global.speechSupported) : false,
       finished: false,
-      lastSpokenStep: -1,
-      lastRenderedSubKey: ""
+      stepProgress: 0,
+      speaking: false,
+      runId: 0
     };
+
+    function estimateReadingMs(stepObj) {
+      const words = String((stepObj.title || "") + " " + (stepObj.text || "")).trim().split(/\s+/).filter(Boolean).length;
+      return Math.max(5500, Math.min(12000, words * 380));
+    }
 
     let stepsListHTML = "";
     for (let i = 0; i < steps.length; i++) {
@@ -360,55 +371,81 @@
         '<li>' +
           '<button type="button" class="clip-step-btn' + (i === 0 ? ' active' : '') + '" data-step-idx="' + i + '"' + (i === 0 ? ' aria-current="step"' : '') + '>' +
             '<span class="clip-step-num">' + (i + 1) + '</span>' +
-            '<span class="clip-step-copy"><strong>' + steps[i].title + '</strong> <span class="clip-step-dur">(' + steps[i].seconds + 's)</span> &mdash; ' + steps[i].text + '</span>' +
+            '<span class="clip-step-copy"><strong>' + steps[i].title + '</strong> &mdash; ' + steps[i].text + '</span>' +
           '</button>' +
         '</li>';
     }
 
     const stageCropClasses = ["step-crop-0", "step-crop-1", "step-crop-2", "step-crop-3", "step-crop-4"];
 
+    const modalYoutubeHTML = recipeVideo.watchUrl
+      ? '<a href="' + recipeVideo.watchUrl + '" target="_blank" rel="noopener noreferrer" class="btn-pill clip-yt-btn">Watch YouTube Tutorial <span aria-hidden="true">&#8599;</span></a>'
+      : '';
+
     const modalFooterHTML = opts.showModalActions
       ? '<div class="clip-modal-actions">' +
-          '<button type="button" class="btn-pill clip-load-guide-btn">Load ' + dish.varietyName + ' in Calculator</button>' +
+          '<div class="clip-modal-actions-left">' +
+            modalYoutubeHTML +
+            '<button type="button" class="btn-pill clip-load-guide-btn">Load ' + dish.varietyName + ' in Calculator</button>' +
+          '</div>' +
           '<a href="shop.php?variety=' + encodeURIComponent(dish.productId) + '" class="dish-shop-link clip-shop-grain-link">Shop ' + dish.varietyName + ' <span aria-hidden="true">&rarr;</span></a>' +
         '</div>'
       : '';
 
-    containerElement.innerHTML =
-      '<div class="cook-clip-wrapper">' +
-        '<div class="player-frame">' +
-          '<div class="player-titlebar">' +
-            '<strong>' + dish.name + ' &middot; ' + dish.varietyName + '</strong>' +
-            '<span>Guided 5-Step Audio Walkthrough</span>' +
-          '</div>' +
-          '<div class="player-aspect player-photo-stage">' +
-            '<img class="player-stage-photo step-crop-0" src="' + dishPhoto + '" alt="' + dish.name + ' prepared with ' + dish.varietyName + '" loading="eager" decoding="async">' +
-            '<div class="player-stage-scrim" aria-hidden="true"></div>' +
-            '<div class="player-stage-top">' +
-              '<span class="player-step-pill"><span class="player-live-dot" aria-hidden="true"></span><span class="player-step-pill-text">Step 1 of ' + steps.length + ' &middot; ' + steps[0].title + '</span></span>' +
-              '<span class="video-duration-badge player-dur-inline">' + global.formatSeconds(totalSeconds) + '</span>' +
+    if (compactChecklist) {
+      containerElement.innerHTML =
+        '<div class="cook-clip-wrapper cook-checklist-companion">' +
+          '<div class="cook-checklist-header">' +
+            '<div class="cook-checklist-heading">' +
+              '<h3 class="section-heading-sm cook-checklist-title">Grain Prep Checklist &middot; ' + dish.varietyName + '</h3>' +
+              '<p class="text-muted text-sm cook-checklist-sub">Tap any step to follow along, or use Read Aloud for hands-free cooking (reads every step in full).</p>' +
             '</div>' +
-            '<div class="player-subtitles" aria-live="polite"></div>' +
-          '</div>' +
-          '<div class="player-controls">' +
-            '<button type="button" class="btn-primary clip-play-btn">Play Steps</button>' +
-            '<button type="button" class="clip-prev-btn" aria-label="Previous step">&larr;</button>' +
-            '<button type="button" class="clip-next-btn" aria-label="Next step">&rarr;</button>' +
-            '<button type="button" class="clip-restart-btn">Restart</button>' +
-            '<div class="clip-progress-bar" role="slider" tabindex="0" aria-label="Seek recipe step" aria-valuemin="0" aria-valuemax="' + totalSeconds + '" aria-valuenow="0" aria-valuetext="0:00 of ' + global.formatSeconds(totalSeconds) + '">' +
-              '<div class="clip-progress-rail"><div class="clip-progress-fill"></div></div>' +
+            '<div class="cook-checklist-controls">' +
+              '<span class="checklist-step-status" aria-live="polite">Step 1 of ' + steps.length + '</span>' +
+              '<button type="button" class="btn-pill clip-play-btn">' + (global.speechSupported ? 'Read Aloud' : 'Step Guide') + '</button>' +
+              '<button type="button" class="clip-prev-btn checklist-nav-btn" aria-label="Previous step">&larr;</button>' +
+              '<button type="button" class="clip-next-btn checklist-nav-btn" aria-label="Next step">&rarr;</button>' +
             '</div>' +
-            '<span class="clip-time-label">0:00 / ' + global.formatSeconds(totalSeconds) + '</span>' +
-            '<button type="button" class="clip-voice-btn" aria-pressed="false">' + (global.speechSupported ? 'Auto Voice: Off' : 'Voice Unavailable') + '</button>' +
           '</div>' +
-        '</div>' +
-        '<ol class="clip-steps-list">' + stepsListHTML + '</ol>' +
-        modalFooterHTML +
-      '</div>';
+          '<ol class="clip-steps-list">' + stepsListHTML + '</ol>' +
+        '</div>';
+    } else {
+      containerElement.innerHTML =
+        '<div class="cook-clip-wrapper">' +
+          '<div class="player-frame">' +
+            '<div class="player-titlebar">' +
+              '<strong>' + dish.name + ' &middot; ' + dish.varietyName + '</strong>' +
+              '<span>5-Step Recipe Walkthrough</span>' +
+            '</div>' +
+            '<div class="player-aspect player-photo-stage">' +
+              '<img class="player-stage-photo step-crop-0" src="' + dishPhoto + '" alt="' + dish.name + ' prepared with ' + dish.varietyName + '" loading="eager" decoding="async">' +
+              '<div class="player-stage-scrim" aria-hidden="true"></div>' +
+              '<div class="player-stage-top">' +
+                '<span class="player-step-pill"><span class="player-live-dot" aria-hidden="true"></span><span class="player-step-pill-text">Step 1 of ' + steps.length + ' &middot; ' + steps[0].title + '</span></span>' +
+              '</div>' +
+              '<div class="player-subtitles" aria-live="polite"></div>' +
+            '</div>' +
+            '<div class="player-controls">' +
+              '<button type="button" class="btn-primary clip-play-btn">Play Steps</button>' +
+              '<button type="button" class="clip-prev-btn" aria-label="Previous step">&larr;</button>' +
+              '<button type="button" class="clip-next-btn" aria-label="Next step">&rarr;</button>' +
+              '<button type="button" class="clip-restart-btn">Restart</button>' +
+              '<div class="clip-progress-bar" role="slider" tabindex="0" aria-label="Select recipe step" aria-valuemin="1" aria-valuemax="' + steps.length + '" aria-valuenow="1" aria-valuetext="Step 1 of ' + steps.length + '">' +
+                '<div class="clip-progress-rail"><div class="clip-progress-fill"></div></div>' +
+              '</div>' +
+              '<span class="clip-time-label">Step 1 / ' + steps.length + '</span>' +
+              '<button type="button" class="clip-voice-btn" aria-pressed="false">' + (global.speechSupported ? 'Auto Voice: Off' : 'Voice Unavailable') + '</button>' +
+            '</div>' +
+          '</div>' +
+          '<ol class="clip-steps-list">' + stepsListHTML + '</ol>' +
+          modalFooterHTML +
+        '</div>';
+    }
 
     const playerFrame = containerElement.querySelector(".player-frame");
     const stagePhoto = containerElement.querySelector(".player-stage-photo");
     const stepPillText = containerElement.querySelector(".player-step-pill-text");
+    const checklistStatus = containerElement.querySelector(".checklist-step-status");
     const subtitleBox = containerElement.querySelector(".player-subtitles");
     const playBtn = containerElement.querySelector(".clip-play-btn");
     const prevBtn = containerElement.querySelector(".clip-prev-btn");
@@ -420,25 +457,15 @@
     const voiceBtn = containerElement.querySelector(".clip-voice-btn");
     const stepBtns = containerElement.querySelectorAll(".clip-step-btn");
 
-    function computeStepFromElapsed(elSec) {
-      let idx = 0;
-      for (let i = 0; i < steps.length; i++) {
-        if (elSec >= stepStartTimes[i]) idx = i;
-      }
-      return idx;
-    }
-
     function updateUI(forceSceneRender) {
-      const idx = computeStepFromElapsed(state.elapsed);
-      const stepChanged = (idx !== state.currentStepIdx) || forceSceneRender;
-      state.currentStepIdx = idx;
+      const idx = global.clamp(state.currentStepIdx, 0, steps.length - 1);
       const stepObj = steps[idx];
 
       if (playerFrame) {
         playerFrame.classList.toggle("is-playing", state.playing);
       }
 
-      if (stepChanged && stagePhoto) {
+      if (forceSceneRender && stagePhoto) {
         for (let c = 0; c < stageCropClasses.length; c++) {
           stagePhoto.classList.remove(stageCropClasses[c]);
         }
@@ -446,16 +473,23 @@
       }
 
       if (stepPillText) {
-        const stepEnd = stepStartTimes[idx] + stepObj.seconds;
-        const stepRemain = Math.max(0, Math.ceil(stepEnd - state.elapsed));
-        stepPillText.textContent = state.finished
-          ? "Complete · Ready to Serve"
-          : (state.playing ? "Playing · " : "") + "Step " + (idx + 1) + " of " + steps.length + " · " + stepObj.title + (state.playing ? " (" + stepRemain + "s)" : "");
+        if (state.finished) {
+          stepPillText.textContent = "Complete · Ready to Serve";
+        } else {
+          const statePrefix = state.playing ? (state.speaking ? "Speaking · " : "Playing · ") : "";
+          stepPillText.textContent = statePrefix + "Step " + (idx + 1) + " of " + steps.length + " · " + stepObj.title;
+        }
       }
 
-      const nextSubKey = state.finished ? "done" : ("step-" + idx);
-      if (nextSubKey !== state.lastRenderedSubKey) {
-        state.lastRenderedSubKey = nextSubKey;
+      if (checklistStatus) {
+        if (state.finished) {
+          checklistStatus.textContent = "All " + steps.length + " steps done";
+        } else {
+          checklistStatus.textContent = (state.playing && state.speaking ? "Reading · " : "") + "Step " + (idx + 1) + " of " + steps.length;
+        }
+      }
+
+      if (subtitleBox) {
         if (state.finished) {
           subtitleBox.innerHTML = "<strong>Finished:</strong> " + dish.name + " is ready to serve.";
         } else {
@@ -463,172 +497,268 @@
         }
       }
 
-      playBtn.textContent = state.finished ? "Replay" : (state.playing ? "Pause" : "Play Steps");
+      if (playBtn) {
+        if (compactChecklist) {
+          if (state.playing) {
+            playBtn.textContent = "Stop Reading";
+            playBtn.classList.add("btn-active");
+          } else {
+            playBtn.textContent = state.finished ? "Read Again" : (global.speechSupported ? "Read Aloud" : "Auto-Advance");
+            playBtn.classList.remove("btn-active");
+          }
+          playBtn.setAttribute("aria-pressed", state.playing ? "true" : "false");
+        } else {
+          playBtn.textContent = state.finished ? "Replay" : (state.playing ? "Pause" : "Play Steps");
+        }
+      }
+
       if (prevBtn) prevBtn.disabled = idx <= 0;
       if (nextBtn) nextBtn.disabled = idx >= steps.length - 1;
 
-      const pct = global.clamp((state.elapsed / totalSeconds) * 100, 0, 100);
-      progressFill.style.width = pct.toFixed(1) + "%";
-      const curStr = global.formatSeconds(state.elapsed);
-      const totStr = global.formatSeconds(totalSeconds);
-      timeLabel.textContent = curStr + " / " + totStr;
-      progressBar.setAttribute("aria-valuenow", String(Math.round(state.elapsed)));
-      progressBar.setAttribute("aria-valuetext", curStr + " of " + totStr + ", Step " + (idx + 1) + ": " + stepObj.title);
+      if (progressFill && progressBar && timeLabel) {
+        const overallPct = state.finished
+          ? 100
+          : global.clamp(((idx + state.stepProgress) / steps.length) * 100, 0, 100);
+        progressFill.style.width = overallPct.toFixed(1) + "%";
+        timeLabel.textContent = "Step " + (idx + 1) + " / " + steps.length;
+        progressBar.setAttribute("aria-valuenow", String(idx + 1));
+        progressBar.setAttribute("aria-valuetext", "Step " + (idx + 1) + " of " + steps.length + ": " + stepObj.title);
+      }
 
       for (let i = 0; i < stepBtns.length; i++) {
-        const isCurrent = i === idx;
+        const isCurrent = i === idx && !state.finished;
         stepBtns[i].classList.toggle("active", isCurrent);
+        stepBtns[i].classList.toggle("is-done", state.finished || i < idx);
         if (isCurrent) stepBtns[i].setAttribute("aria-current", "step");
         else stepBtns[i].removeAttribute("aria-current");
       }
+    }
 
-      if (state.playing && state.autoVoice && state.lastSpokenStep !== idx && !state.finished) {
-        state.lastSpokenStep = idx;
-        global.speakText(stepObj.title + ". " + stepObj.text);
+    function stopPlayback() {
+      state.runId += 1;
+      state.playing = false;
+      state.speaking = false;
+      clearCookClipTimer(containerElement);
+      global.cancelSpeech();
+      updateUI(false);
+    }
+
+    function advanceOrFinish(myRunId) {
+      if (!containerElement.isConnected || !state.playing || myRunId !== state.runId) return;
+      clearCookClipTimer(containerElement);
+      state.speaking = false;
+
+      if (state.currentStepIdx < steps.length - 1) {
+        state.currentStepIdx += 1;
+        state.stepProgress = 0;
+        runActiveStep(myRunId);
+      } else {
+        state.stepProgress = 1;
+        state.playing = false;
+        state.finished = true;
+        updateUI(false);
       }
     }
 
-    function seekToStep(stepIdx) {
-      const clamped = global.clamp(stepIdx, 0, steps.length - 1);
-      state.elapsed = stepStartTimes[clamped];
-      state.finished = false;
-      state.lastSpokenStep = -1;
-      updateUI(true);
-    }
-
-    function startInterval() {
+    function runActiveStep(myRunId) {
+      if (!containerElement.isConnected || !state.playing || myRunId !== state.runId) return;
       clearCookClipTimer(containerElement);
+      const stepObj = steps[state.currentStepIdx];
+      state.stepProgress = 0;
+      const estimatedMs = estimateReadingMs(stepObj);
+      const startedAt = Date.now();
+
+      // Smooth progress visual without EVER forcing speech cutoff
       containerElement._clipInterval = setInterval(function () {
-        if (!containerElement.isConnected) {
+        if (!containerElement.isConnected || !state.playing || myRunId !== state.runId) {
           clearCookClipTimer(containerElement);
           return;
         }
-        if (!state.playing) return;
-        state.elapsed = Number((state.elapsed + 0.1).toFixed(2));
-        if (state.elapsed >= totalSeconds) {
-          state.elapsed = totalSeconds;
-          state.playing = false;
-          state.finished = true;
-          clearCookClipTimer(containerElement);
+        const elapsedMs = Date.now() - startedAt;
+        if (state.autoVoice && global.speechSupported) {
+          // Ease progress up to 92% while speech finishes naturally
+          state.stepProgress = Math.min(0.92, elapsedMs / estimatedMs);
+        } else {
+          state.stepProgress = Math.min(1, elapsedMs / estimatedMs);
         }
         updateUI(false);
-      }, 100);
+      }, 150);
+
+      if (state.autoVoice && global.speechSupported) {
+        state.speaking = true;
+        updateUI(true);
+
+        const spoken = "Step " + (state.currentStepIdx + 1) + ", " + stepObj.title + ". " + stepObj.text;
+        const scheduleNextAfterSpeech = function () {
+          if (!containerElement.isConnected || !state.playing || myRunId !== state.runId) return;
+          state.speaking = false;
+          state.stepProgress = 1;
+          updateUI(false);
+          clearCookClipTimer(containerElement);
+          containerElement._clipTimeout = setTimeout(function () {
+            advanceOrFinish(myRunId);
+          }, 650);
+        };
+
+        // Safety watchdog only if a browser TTS engine stalls without emitting onend
+        containerElement._clipWatchdog = setTimeout(scheduleNextAfterSpeech, 25000);
+
+        global.speakText(spoken, {
+          onEnd: scheduleNextAfterSpeech,
+          onError: function () {
+            if (!containerElement.isConnected || !state.playing || myRunId !== state.runId) return;
+            clearCookClipTimer(containerElement);
+            state.speaking = false;
+            containerElement._clipTimeout = setTimeout(function () {
+              advanceOrFinish(myRunId);
+            }, estimatedMs);
+          }
+        });
+      } else {
+        state.speaking = false;
+        updateUI(true);
+        containerElement._clipTimeout = setTimeout(function () {
+          advanceOrFinish(myRunId);
+        }, estimatedMs);
+      }
     }
 
-    playBtn.onclick = function () {
-      global.playClick();
-      if (state.finished) {
-        state.elapsed = 0;
+    function startPlayback(fromStart) {
+      state.runId += 1;
+      const myRunId = state.runId;
+      if (fromStart || state.finished) {
+        state.currentStepIdx = 0;
         state.finished = false;
-        state.lastSpokenStep = -1;
+      }
+      state.stepProgress = 0;
+      state.playing = true;
+      runActiveStep(myRunId);
+    }
+
+    function goToStep(stepIdx, speakIfPaused) {
+      const clamped = global.clamp(stepIdx, 0, steps.length - 1);
+      const wasPlaying = state.playing;
+      state.runId += 1;
+      clearCookClipTimer(containerElement);
+      global.cancelSpeech();
+      state.currentStepIdx = clamped;
+      state.stepProgress = 0;
+      state.finished = false;
+      state.speaking = false;
+
+      if (wasPlaying) {
         state.playing = true;
-        updateUI(true);
-        startInterval();
-        return;
-      }
-      state.playing = !state.playing;
-      if (state.playing) {
-        state.lastSpokenStep = -1;
-        updateUI(false);
-        startInterval();
+        runActiveStep(state.runId);
       } else {
-        clearCookClipTimer(containerElement);
-        global.cancelSpeech();
-        updateUI(false);
+        updateUI(true);
+        if (speakIfPaused && state.autoVoice && global.speechSupported) {
+          const stepObj = steps[clamped];
+          state.speaking = true;
+          updateUI(false);
+          global.speakText("Step " + (clamped + 1) + ", " + stepObj.title + ". " + stepObj.text, {
+            onEnd: function () { state.speaking = false; updateUI(false); },
+            onError: function () { state.speaking = false; updateUI(false); }
+          });
+        }
       }
-    };
+    }
+
+    if (playBtn) {
+      playBtn.onclick = function () {
+        global.playClick();
+        if (state.playing) {
+          stopPlayback();
+        } else {
+          startPlayback(state.finished);
+        }
+      };
+    }
 
     if (prevBtn) {
       prevBtn.onclick = function () {
         global.playClick();
-        seekToStep(state.currentStepIdx - 1);
+        goToStep(state.currentStepIdx - 1, compactChecklist && state.speaking);
       };
     }
 
     if (nextBtn) {
       nextBtn.onclick = function () {
         global.playClick();
-        seekToStep(state.currentStepIdx + 1);
+        goToStep(state.currentStepIdx + 1, compactChecklist && state.speaking);
       };
     }
 
-    restartBtn.onclick = function () {
-      global.playClick();
-      state.elapsed = 0;
-      state.finished = false;
-      state.lastSpokenStep = -1;
-      state.playing = true;
-      updateUI(true);
-      startInterval();
-    };
-
-    if (!global.speechSupported && voiceBtn) {
-      voiceBtn.disabled = true;
-      voiceBtn.title = "Speech synthesis is not supported in this browser";
+    if (restartBtn) {
+      restartBtn.onclick = function () {
+        global.playClick();
+        startPlayback(true);
+      };
     }
 
-    voiceBtn.onclick = function () {
-      if (!global.speechSupported) return;
-      global.playClick();
-      state.autoVoice = !state.autoVoice;
-      voiceBtn.textContent = state.autoVoice ? "Auto Voice: On" : "Auto Voice: Off";
-      voiceBtn.classList.toggle("btn-active", state.autoVoice);
-      voiceBtn.setAttribute("aria-pressed", state.autoVoice ? "true" : "false");
-      if (!state.autoVoice) {
-        global.cancelSpeech();
-      } else {
-        const curStep = steps[state.currentStepIdx];
-        state.lastSpokenStep = state.currentStepIdx;
-        if (curStep) global.speakText(curStep.title + ". " + curStep.text);
+    if (voiceBtn) {
+      if (!global.speechSupported) {
+        voiceBtn.disabled = true;
+        voiceBtn.title = "Speech synthesis is not supported in this browser";
       }
-    };
+      voiceBtn.onclick = function () {
+        if (!global.speechSupported) return;
+        global.playClick();
+        state.autoVoice = !state.autoVoice;
+        voiceBtn.textContent = state.autoVoice ? "Auto Voice: On" : "Auto Voice: Off";
+        voiceBtn.classList.toggle("btn-active", state.autoVoice);
+        voiceBtn.setAttribute("aria-pressed", state.autoVoice ? "true" : "false");
 
-    function seekFromClientX(clientX) {
-      const rect = progressBar.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const ratio = global.clamp((clientX - rect.left) / rect.width, 0, 0.999);
-      state.elapsed = Number((ratio * totalSeconds).toFixed(2));
-      state.finished = false;
-      state.lastSpokenStep = -1;
-      updateUI(false);
+        if (!state.autoVoice) {
+          global.cancelSpeech();
+          state.speaking = false;
+          if (state.playing) {
+            state.runId += 1;
+            runActiveStep(state.runId);
+          } else {
+            updateUI(false);
+          }
+        } else if (state.playing) {
+          state.runId += 1;
+          runActiveStep(state.runId);
+        } else {
+          goToStep(state.currentStepIdx, true);
+        }
+      };
     }
 
-    let draggingSeek = false;
-    progressBar.addEventListener("pointerdown", function (e) {
-      draggingSeek = true;
-      if (typeof progressBar.setPointerCapture === "function") {
-        try { progressBar.setPointerCapture(e.pointerId); } catch (err) {}
+    if (progressBar) {
+      function seekFromClientX(clientX) {
+        const rect = progressBar.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = global.clamp((clientX - rect.left) / rect.width, 0, 0.999);
+        const targetIdx = Math.floor(ratio * steps.length);
+        goToStep(targetIdx, false);
       }
-      global.playClick();
-      seekFromClientX(e.clientX);
-    });
 
-    progressBar.addEventListener("pointermove", function (e) {
-      if (!draggingSeek) return;
-      seekFromClientX(e.clientX);
-    });
+      progressBar.addEventListener("pointerdown", function (e) {
+        global.playClick();
+        seekFromClientX(e.clientX);
+      });
 
-    progressBar.addEventListener("pointerup", function () { draggingSeek = false; });
-    progressBar.addEventListener("pointercancel", function () { draggingSeek = false; });
-
-    progressBar.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-        e.preventDefault();
-        seekToStep(state.currentStepIdx + 1);
-      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-        e.preventDefault();
-        seekToStep(state.currentStepIdx - 1);
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        seekToStep(0);
-      } else if (e.key === "End") {
-        e.preventDefault();
-        seekToStep(steps.length - 1);
-      } else if (e.key === " " || e.key === "Spacebar") {
-        e.preventDefault();
-        playBtn.click();
-      }
-    });
+      progressBar.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+          e.preventDefault();
+          goToStep(state.currentStepIdx + 1, false);
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+          e.preventDefault();
+          goToStep(state.currentStepIdx - 1, false);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          goToStep(0, false);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          goToStep(steps.length - 1, false);
+        } else if (e.key === " " || e.key === "Spacebar") {
+          e.preventDefault();
+          if (playBtn) playBtn.click();
+        }
+      });
+    }
 
     const loadGuideBtn = containerElement.querySelector(".clip-load-guide-btn");
     if (loadGuideBtn) {
@@ -644,7 +774,8 @@
     for (let i = 0; i < stepBtns.length; i++) {
       stepBtns[i].onclick = function () {
         global.playClick();
-        seekToStep(Number(this.getAttribute("data-step-idx")));
+        const targetIdx = Number(this.getAttribute("data-step-idx"));
+        goToStep(targetIdx, false);
       };
     }
 

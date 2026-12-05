@@ -1966,10 +1966,17 @@
 
 .shop-card-media {
   position: relative;
+  display: block;
   aspect-ratio: 4 / 3;
   background: #F7F4EE;
   border-bottom: 1px solid var(--border-gray);
   overflow: hidden;
+}
+
+.shop-card-media-link {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 .shop-card-photo {
@@ -1984,22 +1991,48 @@
   transform: scale(1.045);
 }
 
-.shop-card:hover .shop-card-media[data-preview-active="false"] .shop-card-photo {
-  transform: scale(1.03);
+.shop-card:hover .shop-card-photo,
+.shop-card-media-link:focus-visible .shop-card-photo {
+  transform: scale(1.04);
 }
 
-.shop-card:hover .shop-card-media[data-sack-size="50"][data-preview-active="false"] .shop-card-photo {
-  transform: scale(1.07);
+.shop-card:hover .shop-card-media[data-sack-size="50"] .shop-card-photo {
+  transform: scale(1.08);
 }
 
-.shop-card-preview-video {
+.shop-media-cta-cue {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  z-index: 2;
-  background: #14241D;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 4;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: rgba(250, 248, 245, 0.94);
+  color: var(--accent);
+  border: 1px solid rgba(31, 78, 61, 0.18);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.shop-card:hover .shop-media-cta-cue,
+.shop-card-media-link:focus-visible .shop-media-cta-cue {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.shop-card-title-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--trans-state);
+}
+
+.shop-card-title-link:hover {
+  color: var(--accent);
 }
 
 .shop-preview-pill {
@@ -2399,6 +2432,34 @@
   gap: 1.2rem;
 }
 
+/* STAGGERED PRODUCT DETAIL REVEAL AFTER HERO IMAGE EXPANSION */
+@keyframes prodDetailSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prod-detail-reveal .prod-buy-panel > * {
+    animation: prodDetailSlideIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .prod-detail-reveal .prod-buy-panel > *:nth-child(1) { animation-delay: 80ms; }
+  .prod-detail-reveal .prod-buy-panel > *:nth-child(2) { animation-delay: 130ms; }
+  .prod-detail-reveal .prod-buy-panel > *:nth-child(3) { animation-delay: 180ms; }
+  .prod-detail-reveal .prod-buy-panel > *:nth-child(4) { animation-delay: 230ms; }
+  .prod-detail-reveal .prod-buy-panel > *:nth-child(5) { animation-delay: 280ms; }
+
+  .prod-detail-reveal .recipe-theater-card {
+    animation: prodDetailSlideIn 420ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+  }
+}
+
 .prod-title-group {
   display: flex;
   flex-direction: column;
@@ -2507,10 +2568,38 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 1rem 1.25rem;
   flex-wrap: wrap;
   padding-bottom: 1.15rem;
   border-bottom: 1px solid var(--border-gray);
+}
+
+.recipe-yt-header-link {
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0;
+  white-space: nowrap;
+}
+
+.recipe-yt-header-link:hover {
+  color: var(--accent-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recipe-video-block {
+  padding-top: 1.35rem;
+}
+
+.recipe-companion-divider {
+  height: 1px;
+  background: var(--border-gray);
+  margin: 1.65rem 0 1.35rem;
 }
 
 .recipe-theater-title-block {
@@ -3146,5 +3235,81 @@
   .recipe-yt-play-meta {
     font-size: 0.72rem;
     padding: 0.18rem 0.65rem;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-actions .btn-link,
+  .hero-actions button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .shop-section {
+    padding-top: 1.5rem;
+  }
+
+  .shop-purchase-row {
+    gap: 0.65rem;
+  }
+
+  .shop-card-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .shop-btn-details,
+  .shop-btn-cart {
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.86rem;
+  }
+
+  .product-page-container {
+    gap: 1.5rem;
+    padding-top: 1.25rem;
+  }
+
+  .prod-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .prod-jump-link {
+    justify-content: center;
+  }
+
+  .prod-media-switcher {
+    top: 0.65rem;
+    left: 0.65rem;
+  }
+
+  .prod-media-tab {
+    font-size: 0.76rem;
+    padding: 0.34rem 0.72rem;
+  }
+
+  .compare-wrap {
+    touch-action: pan-y;
+  }
+
+  .compare-handle {
+    touch-action: none;
+  }
+
+  .journey-scrubber {
+    touch-action: none;
+  }
+
+  .butil-discovery-card {
+    padding: 1.25rem;
+  }
+
+  .discovery-chip-btn {
+    font-size: 0.82rem;
+    text-align: left;
   }
 }

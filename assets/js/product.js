@@ -2,7 +2,7 @@
 (function (global) {
   let activeProductId = "super_sinandomeng";
   let activeProductSizeKg = 25;
-  let activeMediaMode = "video";
+  let activeMediaMode = "photo";
   let activeRecipeTab = "video";
   let prodMiniCups = 2;
   let prodMiniTexture = "Fluffy";
@@ -207,6 +207,15 @@
     const ytId = stage.getAttribute("data-youtube-id") || "";
     const title = stage.getAttribute("data-video-title") || "Recipe tutorial video";
     if (!ytId) return;
+
+    // Stop any running step voice narration so it never talks over YouTube video audio
+    const clip = document.getElementById("prod-cook-clip-container");
+    if (clip && typeof global.clearCookClipTimer === "function") {
+      global.clearCookClipTimer(clip);
+    }
+    if (typeof global.cancelSpeech === "function") {
+      global.cancelSpeech();
+    }
 
     if (!savedFacadeHTML) {
       savedFacadeHTML = stage.innerHTML;
@@ -454,19 +463,18 @@
     if (!prod) return;
     activeProductId = prod.id;
     activeProductSizeKg = 25;
-    activeMediaMode = "video";
+    activeMediaMode = "photo";
     activeRecipeTab = "video";
     savedFacadeHTML = "";
     prodMiniCups = 2;
     prodMiniTexture = "Fluffy";
 
     wireProdHeroVideo();
-    setProdMediaMode("video");
+    setProdMediaMode("photo");
     wireRecipeTabs();
-    selectRecipeTab("video");
 
     global.renderCookClip(document.getElementById("prod-cook-clip-container"), prod.dishId, {
-      hideHeroPhoto: true
+      compactChecklist: true
     });
     updateProdMiniPot();
     setComparisonPercent(50);

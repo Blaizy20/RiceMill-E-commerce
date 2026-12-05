@@ -1,4 +1,4 @@
-/* Shop Page Controller: 25/50 kg Pricing, Lightweight Video Preview Toggle & Cart Actions */
+/* Shop Page Controller: 25/50 kg Pricing, Clickable Sack Cards & Cart Actions */
 (function (global) {
   const selectedShopSizes = {
     super_sinandomeng: 25,
@@ -27,72 +27,8 @@
     });
   }
 
-  function stopShopPreview(productId) {
-    const mediaBox = document.getElementById("shop-media-" + productId);
-    const videoEl = document.getElementById("shop-preview-video-" + productId);
-    const btn = document.getElementById("shop-preview-btn-" + productId);
-    if (!mediaBox || !videoEl || !btn) return;
-
-    try { videoEl.pause(); } catch (e) {}
-    videoEl.hidden = true;
-    mediaBox.setAttribute("data-preview-active", "false");
-    btn.setAttribute("aria-pressed", "false");
-    btn.classList.remove("is-active");
-    btn.innerHTML =
-      '<svg class="shop-preview-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">' +
-        '<polygon points="2,1 9,5 2,9" fill="currentColor"/>' +
-      '</svg>' +
-      '<span class="shop-preview-label">Preview</span>';
-  }
-
-  function stopAllShopPreviews(exceptId) {
-    const products = getProducts();
-    for (let i = 0; i < products.length; i++) {
-      if (products[i].id !== exceptId) {
-        stopShopPreview(products[i].id);
-      }
-    }
-  }
-
-  function toggleShopVideoPreview(productId) {
-    const mediaBox = document.getElementById("shop-media-" + productId);
-    const videoEl = document.getElementById("shop-preview-video-" + productId);
-    const btn = document.getElementById("shop-preview-btn-" + productId);
-    if (!mediaBox || !videoEl || !btn) return;
-
-    const currentlyActive = mediaBox.getAttribute("data-preview-active") === "true";
-    if (currentlyActive) {
-      stopShopPreview(productId);
-      return;
-    }
-
-    stopAllShopPreviews(productId);
-
-    const src = videoEl.getAttribute("data-src");
-    if (src && !videoEl.getAttribute("src")) {
-      videoEl.setAttribute("src", src);
-      try { videoEl.load(); } catch (e) {}
-    }
-
-    videoEl.hidden = false;
-    mediaBox.setAttribute("data-preview-active", "true");
-    btn.setAttribute("aria-pressed", "true");
-    btn.classList.add("is-active");
-    btn.innerHTML =
-      '<svg class="shop-preview-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">' +
-        '<rect x="2" y="1.5" width="2.2" height="7" rx="0.6" fill="currentColor"/>' +
-        '<rect x="5.8" y="1.5" width="2.2" height="7" rx="0.6" fill="currentColor"/>' +
-      '</svg>' +
-      '<span class="shop-preview-label">Photo</span>';
-
-    const playPromise = videoEl.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch(function () {});
-    }
-  }
-
   function hydrateShopVisuals() {
-    // Sync initial states & honor ?variety=<id> deep-link from Rice Kitchen
+    // Honor ?variety=<id> deep-link from Rice Kitchen
     try {
       const params = new URLSearchParams(window.location.search);
       const targetVariety = params.get("variety");
@@ -106,11 +42,24 @@
         }
       }
     } catch (e) {}
+
+    // Idle-prefetch product detail pages so tapping any sack launches the hero morph instantaneously
+    const products = getProducts();
+    if (typeof global.prefetchUrl === "function" && products.length > 0) {
+      const warmProducts = function () {
+        for (let i = 0; i < products.length; i++) {
+          global.prefetchUrl("product.php?id=" + encodeURIComponent(products[i].id));
+        }
+      };
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(warmProducts, { timeout: 1200 });
+      } else {
+        setTimeout(warmProducts, 300);
+      }
+    }
   }
 
-  function unmountShop() {
-    stopAllShopPreviews(null);
-  }
+  function unmountShop() {}
 
   function selectShopSize(productId, sizeKg) {
     if (sizeKg !== 25 && sizeKg !== 50) return;
@@ -151,6 +100,5 @@
   global.RICEMILL_PAGES.shop = { mount: hydrateShopVisuals, unmount: unmountShop };
 
   global.selectShopSize = selectShopSize;
-  global.toggleShopVideoPreview = toggleShopVideoPreview;
   global.addToCartFromShop = addToCartFromShop;
 })(window);

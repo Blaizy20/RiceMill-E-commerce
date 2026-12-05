@@ -31,16 +31,38 @@
     }
   }
 
-  function speakText(text) {
-    if (!speechSupported) return;
+  let speechToken = 0;
+
+  function speakText(text, options) {
+    const opts = (options && typeof options === "object") ? options : {};
+    if (!speechSupported) {
+      if (typeof opts.onError === "function") opts.onError();
+      return null;
+    }
+    speechToken += 1;
+    const activeToken = speechToken;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
+
+    const utter = new SpeechSynthesisUtterance(String(text || ""));
     if (preferredVoice) utter.voice = preferredVoice;
-    utter.rate = 1.0;
+    utter.rate = typeof opts.rate === "number" ? clamp(opts.rate, 0.75, 1.35) : 0.98;
+
+    let settled = false;
+    function settle(cbKey) {
+      if (settled || activeToken !== speechToken) return;
+      settled = true;
+      if (typeof opts[cbKey] === "function") opts[cbKey]();
+    }
+
+    utter.onend = function () { settle("onEnd"); };
+    utter.onerror = function () { settle("onError"); };
+
     window.speechSynthesis.speak(utter);
+    return utter;
   }
 
   function cancelSpeech() {
+    speechToken += 1;
     if (speechSupported) {
       window.speechSynthesis.cancel();
     }

@@ -561,6 +561,79 @@
   color: #FFFFFF;
 }
 
+.clip-step-btn.is-done .clip-step-num {
+  background: #DCE9E2;
+  color: var(--accent);
+}
+
+/* COMPACT GRAIN PREP COMPANION CHECKLIST (Product Detail below YouTube tutorial) */
+.cook-checklist-companion {
+  gap: 0.9rem;
+}
+
+.cook-checklist-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.cook-checklist-heading {
+  max-width: 560px;
+}
+
+.cook-checklist-title {
+  margin-bottom: 0.2rem;
+}
+
+.cook-checklist-sub {
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.cook-checklist-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+
+.checklist-step-status {
+  font-size: 0.79rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-light);
+  border-radius: 999px;
+  padding: 0.3rem 0.72rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cook-checklist-controls .clip-play-btn {
+  min-height: 38px;
+  padding: 0.38rem 0.95rem;
+  font-size: 0.84rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid rgba(31, 78, 61, 0.25);
+}
+
+.cook-checklist-controls .clip-play-btn.btn-active,
+.cook-checklist-controls .clip-play-btn:hover:not(:disabled) {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: #FFFFFF;
+}
+
+.checklist-nav-btn {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0.3rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+
 .clip-modal-actions {
   display: flex;
   align-items: center;
@@ -569,6 +642,33 @@
   flex-wrap: wrap;
   padding-top: 0.85rem;
   border-top: 1px solid var(--border-gray);
+}
+
+.clip-modal-actions-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.clip-yt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  text-decoration: none;
+  background: #FEF3F2;
+  color: #9A2018;
+  border: 1px solid #F3C3BF;
+  font-weight: 600;
+  font-size: 0.84rem;
+  padding: 0.48rem 0.95rem;
+  min-height: 40px;
+}
+
+.clip-yt-btn:hover {
+  background: #B91C1C;
+  border-color: #B91C1C;
+  color: #FFFFFF;
 }
 
 .clip-load-guide-btn {
@@ -1251,10 +1351,10 @@
 
 @media (max-width: 780px) {
   .chat-shell:not(.is-open) {
-    width: 50px;
-    height: 50px;
+    width: 52px;
+    height: 52px;
     right: 0.85rem;
-    bottom: 0.85rem;
+    bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
   }
 
   .chat-shell:not(.is-open) .chat-launcher-btn {
@@ -1267,12 +1367,59 @@
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 600px) {
+  .player-aspect {
+    padding: 0.7rem;
+  }
+
+  .player-subtitles {
+    padding: 0.55rem 0.75rem;
+    font-size: 0.83rem;
+  }
+
+  .player-controls {
+    padding: 0.65rem 0.75rem;
+    gap: 0.45rem;
+  }
+
+  .player-controls .clip-progress-bar {
+    flex: 1 1 100%;
+    order: 5;
+    min-height: 28px;
+  }
+
+  .player-controls .clip-time-label {
+    min-width: auto;
+    font-size: 0.78rem;
+  }
+
+  .cook-checklist-controls {
+    width: 100%;
+  }
+
+  .cook-checklist-controls .clip-play-btn {
+    min-height: 42px;
+  }
+
+  .checklist-nav-btn {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
   .chat-shell.is-open {
     right: 0.5rem;
-    bottom: 0.5rem;
-    width: calc(100vw - 1rem);
-    height: min(560px, calc(100vh - 4.5rem));
+    left: 0.5rem;
+    bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    height: min(560px, calc(100dvh - 4.25rem));
+  }
+
+  .chat-input-form {
+    padding-bottom: calc(0.65rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-input {
+    font-size: 16px;
   }
 }
 

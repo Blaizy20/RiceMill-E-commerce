@@ -1,10 +1,14 @@
-/* Instant Progressive PJAX Router + Hover/Idle Prefetching + Scroll Reveal */
+/* Instant Progressive PJAX Router + Shared-Element View Transitions + Prefetching */
 (function (global) {
   const PAGE_CACHE = new Map();
   const INFLIGHT = new Map();
   const CACHE_TTL_MS = 15000;
   let currentMountedPage = null;
   let navToken = 0;
+
+  function isReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
 
   function normalizeUrl(rawUrl) {
     try {
@@ -95,6 +99,59 @@
     }
   }
 
+  function clearAllTransitionNames() {
+    const tagged = document.querySelectorAll("[data-vt-active='1']");
+    for (let i = 0; i < tagged.length; i++) {
+      tagged[i].style.viewTransitionName = "";
+      tagged[i].removeAttribute("data-vt-active");
+    }
+  }
+
+  function tagTransitionEl(el, vtName) {
+    if (!el) return;
+    el.style.viewTransitionName = vtName;
+    el.setAttribute("data-vt-active", "1");
+  }
+
+  function focusPageHeading() {
+    const heading =
+      document.getElementById("prod-title") ||
+      document.getElementById("shop-page-title") ||
+      document.querySelector("#main-content h1");
+    if (heading && typeof heading.focus === "function") {
+      if (!heading.hasAttribute("tabindex")) {
+        heading.setAttribute("tabindex", "-1");
+      }
+      try {
+        heading.focus({ preventScroll: true });
+      } catch (e) {
+        heading.focus();
+      }
+    }
+  }
+
+  function runFlipHeroFallback(sourceRect, targetImg) {
+    if (!sourceRect || !targetImg || isReducedMotion() || typeof targetImg.animate !== "function") return;
+    const destRect = targetImg.getBoundingClientRect();
+    if (destRect.width <= 0 || destRect.height <= 0) return;
+
+    const dx = sourceRect.left - destRect.left;
+    const dy = sourceRect.top - destRect.top;
+    const sx = sourceRect.width / destRect.width;
+    const sy = sourceRect.height / destRect.height;
+
+    targetImg.animate(
+      [
+        { transformOrigin: "top left", transform: "translate(" + dx + "px, " + dy + "px) scale(" + sx + ", " + sy + ")" },
+        { transformOrigin: "top left", transform: "translate(0px, 0px) scale(1, 1)" }
+      ],
+      {
+        duration: 420,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+      }
+    );
+  }
+
   function mountCurrentPage() {
     const data = readBootstrapData();
     const pageName = data.page || "home";
@@ -111,6 +168,7 @@
     }
 
     initScrollReveals();
+    return pageName;
   }
 
   function unmountCurrentPage() {
@@ -141,7 +199,11 @@
 
     const token = ++navToken;
     const mainEl = document.getElementById("main-content");
-    if (mainEl) mainEl.classList.add("is-leaving");
+    const useSharedHero = Boolean((opts.transitionProductId || opts.backProductId) && !isReducedMotion());
+    const sourceImgEl = opts.sourceImgEl || null;
+    const sourceRect = sourceImgEl ? sourceImgEl.getBoundingClientRect() : null;
+
+    if (mainEl && !useSharedHero) mainEl.classList.add("is-leaving");
     setProgressBar(42, true);
 
     fetchPageHtml(urlKey)
@@ -155,33 +217,88 @@
           return;
         }
 
-        unmountCurrentPage();
+        clearAllTransitionNames();
+        const canViewTransition = useSharedHero && typeof document.startViewTransition === "function";
 
-        document.title = doc.title || document.title;
-        mainEl.innerHTML = nextMain.innerHTML;
-        mainEl.classList.remove("is-leaving", "page-enter");
-
-        if (!opts.isPopState) {
-          window.history.pushState({ url: urlKey }, document.title, urlKey);
+        if (canViewTransition && sourceImgEl && sourceImgEl.isConnected) {
+          tagTransitionEl(sourceImgEl, "product-hero-image");
         }
 
-        window.scrollTo(0, 0);
-        setProgressBar(100, true);
-        setTimeout(function () { setProgressBar(0, false); }, 180);
+        const applyDomSwap = function () {
+          unmountCurrentPage();
 
-        mountCurrentPage();
+          document.title = doc.title || document.title;
+          mainEl.innerHTML = nextMain.innerHTML;
+          mainEl.classList.remove("is-leaving", "page-enter");
 
-        requestAnimationFrame(function () {
-          mainEl.classList.add("page-enter");
-        });
+          if (!opts.isPopState) {
+            window.history.pushState({ url: urlKey }, document.title, urlKey);
+          }
+
+          window.scrollTo(0, 0);
+          const mountedPage = mountCurrentPage();
+
+          if (mountedPage === "product") {
+            const heroPhoto = document.getElementById("prod-hero-photo");
+            const prodContainer = document.querySelector(".product-page-container");
+            if (canViewTransition && heroPhoto) {
+              tagTransitionEl(heroPhoto, "product-hero-image");
+            }
+            if (prodContainer && !isReducedMotion()) {
+              prodContainer.classList.add("prod-detail-reveal");
+            }
+          } else if (mountedPage === "shop" && opts.backProductId && canViewTransition) {
+            const returnImg = document.querySelector("#shop-card-" + CSS.escape(opts.backProductId) + " .shop-card-photo");
+            if (returnImg) {
+              const card = document.getElementById("shop-card-" + opts.backProductId);
+              if (card) {
+                try { card.scrollIntoView({ behavior: "instant", block: "center" }); } catch (e) {}
+              }
+              tagTransitionEl(returnImg, "product-hero-image");
+            }
+          }
+
+          setProgressBar(100, true);
+          setTimeout(function () { setProgressBar(0, false); }, 180);
+        };
+
+        if (canViewTransition) {
+          let transition;
+          try {
+            transition = document.startViewTransition(applyDomSwap);
+          } catch (e) {
+            clearAllTransitionNames();
+            applyDomSwap();
+            focusPageHeading();
+            return;
+          }
+          transition.finished.finally(function () {
+            clearAllTransitionNames();
+            focusPageHeading();
+          });
+        } else {
+          applyDomSwap();
+          if (useSharedHero && sourceRect) {
+            const heroPhoto = document.getElementById("prod-hero-photo");
+            if (heroPhoto) {
+              runFlipHeroFallback(sourceRect, heroPhoto);
+            }
+          } else {
+            requestAnimationFrame(function () {
+              mainEl.classList.add("page-enter");
+            });
+          }
+          focusPageHeading();
+        }
       })
       .catch(function () {
+        clearAllTransitionNames();
         setProgressBar(0, false);
         window.location.href = urlKey;
       });
   }
 
-  /* INTERCEPT INTERNAL NAVIGATION CLICKS & PREFETCH ON HOVER/FOCUS */
+  /* INTERCEPT INTERNAL NAVIGATION CLICKS & PREFETCH ON HOVER/TOUCH/FOCUS */
   document.addEventListener("click", function (e) {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const link = e.target.closest("a[href]");
@@ -196,13 +313,37 @@
 
     e.preventDefault();
     if (typeof global.playClick === "function") global.playClick();
-    navigateTo(urlKey);
+
+    const navOpts = {};
+    const prodTransId = link.getAttribute("data-transition-product");
+    const backProdId = link.getAttribute("data-back-product");
+
+    if (prodTransId) {
+      navOpts.transitionProductId = prodTransId;
+      const card = link.closest(".shop-card, .variety-card") || document.getElementById("shop-card-" + prodTransId);
+      const cardImg = card ? card.querySelector(".shop-card-photo, .variety-card-media img") : null;
+      if (cardImg) navOpts.sourceImgEl = cardImg;
+    } else if (backProdId) {
+      const heroBox = document.getElementById("prod-hero-media-box");
+      const heroPhoto = document.getElementById("prod-hero-photo");
+      if (heroPhoto && (!heroBox || heroBox.getAttribute("data-media-mode") === "photo")) {
+        navOpts.backProductId = backProdId;
+        navOpts.sourceImgEl = heroPhoto;
+      }
+    }
+
+    navigateTo(urlKey, navOpts);
   });
 
   document.addEventListener("pointerenter", function (e) {
     const link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
     if (link) prefetchUrl(link.getAttribute("href"));
   }, true);
+
+  document.addEventListener("touchstart", function (e) {
+    const link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (link) prefetchUrl(link.getAttribute("href"));
+  }, { passive: true });
 
   document.addEventListener("focusin", function (e) {
     const link = e.target && e.target.closest ? e.target.closest("a[href]") : null;
