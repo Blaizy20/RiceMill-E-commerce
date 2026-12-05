@@ -102,9 +102,10 @@ function createStudioEnvironment(renderer) {
   return envRT;
 }
 
-/* Procedural packed rice-kernel side texture (raw golden-cream + cooked plump snow-white) */
-function createRiceWallTextures() {
-  const w = 512;
+/* Fine-grain ambient-occlusion core backing behind the 3D instanced rice kernels
+   (provides realistic deep packed-rice shadows without any dark blotches or flat painted-grain look) */
+function createRiceCoreTextures() {
+  const w = 256;
   const h = 256;
 
   const rawCanvas = document.createElement('canvas');
@@ -117,21 +118,12 @@ function createRiceWallTextures() {
   cookedCanvas.height = h;
   const kCtx = cookedCanvas.getContext('2d');
 
-  const bumpCanvas = document.createElement('canvas');
-  bumpCanvas.width = w;
-  bumpCanvas.height = h;
-  const bCtx = bumpCanvas.getContext('2d');
-
-  // Richer shadow grout between raw kernels so rice bed pops immediately against ceramic walls
-  rCtx.fillStyle = '#bca271';
+  // Warm creamy packed-grain ambient occlusion behind raw kernels; soft steam-ivory behind cooked kernels
+  rCtx.fillStyle = '#d4c096';
   rCtx.fillRect(0, 0, w, h);
 
-  // Soft warm steam-fluffy shadows between cooked kernels
-  kCtx.fillStyle = '#dcd7c9';
+  kCtx.fillStyle = '#d9d4c8';
   kCtx.fillRect(0, 0, w, h);
-
-  bCtx.fillStyle = '#383838';
-  bCtx.fillRect(0, 0, w, h);
 
   let seed = 41297;
   const rand = () => {
@@ -139,76 +131,63 @@ function createRiceWallTextures() {
     return seed / 4294967296;
   };
 
-  const rawTones = ['#f8eed6', '#f2e3bf', '#ebd6a7', '#fcf5e3', '#e4cc97'];
-  const cookedTones = ['#ffffff', '#fdfcf9', '#f7f5ef', '#ffffff', '#f2efe6'];
+  const rawTones = ['#e7d8b5', '#decba0', '#efe3c6', '#cbb486', '#f2e8cf'];
+  const cookedTones = ['#ece9e1', '#e2ded4', '#f4f2ec', '#d6d1c6', '#f7f6f0'];
 
-  for (let i = 0; i < 680; i++) {
+  for (let i = 0; i < 1400; i++) {
     const x = rand() * w;
     const y = rand() * h;
-    const rx = 6.8 + rand() * 4.4;
-    const ry = 2.7 + rand() * 1.4;
-    const angle = (rand() - 0.5) * 1.1;
+    const rx = 2.4 + rand() * 2.1;
+    const ry = 1.0 + rand() * 0.7;
+    const angle = (rand() - 0.5) * 1.6;
 
-    // Raw crisp kernel
     rCtx.save();
     rCtx.translate(x, y);
     rCtx.rotate(angle);
-    rCtx.fillStyle = 'rgba(116, 91, 46, 0.34)';
-    rCtx.beginPath();
-    rCtx.ellipse(1.0, 1.3, rx, ry, 0, 0, Math.PI * 2);
-    rCtx.fill();
     rCtx.fillStyle = rawTones[Math.floor(rand() * rawTones.length)];
     rCtx.beginPath();
     rCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
     rCtx.fill();
-    rCtx.fillStyle = 'rgba(255,255,255,0.45)';
-    rCtx.beginPath();
-    rCtx.ellipse(-rx * 0.2, -ry * 0.22, rx * 0.44, ry * 0.3, 0, 0, Math.PI * 2);
-    rCtx.fill();
     rCtx.restore();
 
-    // Cooked plump white kernel (rounder & brighter)
     kCtx.save();
     kCtx.translate(x, y);
     kCtx.rotate(angle);
-    kCtx.fillStyle = 'rgba(130, 126, 114, 0.20)';
-    kCtx.beginPath();
-    kCtx.ellipse(1.0, 1.4, rx * 1.16, ry * 1.42, 0, 0, Math.PI * 2);
-    kCtx.fill();
     kCtx.fillStyle = cookedTones[Math.floor(rand() * cookedTones.length)];
     kCtx.beginPath();
-    kCtx.ellipse(0, 0, rx * 1.14, ry * 1.38, 0, 0, Math.PI * 2);
+    kCtx.ellipse(0, 0, rx * 1.15, ry * 1.25, 0, 0, Math.PI * 2);
     kCtx.fill();
     kCtx.restore();
-
-    bCtx.save();
-    bCtx.translate(x, y);
-    bCtx.rotate(angle);
-    bCtx.fillStyle = '#e6e6e6';
-    bCtx.beginPath();
-    bCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-    bCtx.fill();
-    bCtx.restore();
   }
 
   const rawTex = new THREE.CanvasTexture(rawCanvas);
   rawTex.colorSpace = THREE.SRGBColorSpace;
   rawTex.wrapS = THREE.RepeatWrapping;
   rawTex.wrapT = THREE.RepeatWrapping;
-  rawTex.repeat.set(2, 1);
+  rawTex.repeat.set(3, 2);
 
   const cookedTex = new THREE.CanvasTexture(cookedCanvas);
   cookedTex.colorSpace = THREE.SRGBColorSpace;
   cookedTex.wrapS = THREE.RepeatWrapping;
   cookedTex.wrapT = THREE.RepeatWrapping;
-  cookedTex.repeat.set(2, 1);
+  cookedTex.repeat.set(3, 2);
 
-  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
-  bumpTex.wrapS = THREE.RepeatWrapping;
-  bumpTex.wrapT = THREE.RepeatWrapping;
-  bumpTex.repeat.set(2, 1);
+  return { rawTex, cookedTex };
+}
 
-  return { rawTex, cookedTex, bumpTex };
+/* Ultra-lean sculpted tapered rice kernel geometry (~7mm real-scale proportions, only 20 tris/grain!) */
+function createRiceGrainGeometry() {
+  const profile = [
+    new THREE.Vector2(0.0, -0.036),
+    new THREE.Vector2(0.0148, -0.015),
+    new THREE.Vector2(0.0152, 0.015),
+    new THREE.Vector2(0.0, 0.036)
+  ];
+  const geo = new THREE.LatheGeometry(profile, 5);
+  geo.rotateZ(Math.PI / 2); // Align grain length along X axis
+  geo.scale(1.0, 0.80, 1.0); // Slight natural oval cross-section
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /* Soft studio floor contact shadow */
@@ -513,7 +492,7 @@ function createPot3DInstance(container) {
     alpha: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -673,90 +652,203 @@ function createPot3DInstance(container) {
   potGroup.add(createHandleAssembly(-1, goldMat));
   potGroup.add(createHandleAssembly(1, goldMat));
 
-  // 5. 3D Rice Bed Volume (blends smoothly from raw golden-ivory kernels to plump snow-white cooked rice!)
-  const riceTextures = createRiceWallTextures();
-  const rawSideColor = new THREE.Color('#f7eed8');
-  const cookedSideColor = new THREE.Color('#ffffff');
-  const rawTopColor = new THREE.Color('#d5be90');
-  const cookedTopColor = new THREE.Color('#ece7dc');
+  // 5. Recessed Shadow-Grout Rice Core + Real-Scale 3D Instanced Rice Grains (Cutaway Wall + Top Bed!)
+  const riceTextures = createRiceCoreTextures();
+  const rawSideColor = new THREE.Color('#eadcc0');
+  const cookedSideColor = new THREE.Color('#e2ddd2');
+  const rawTopColor = new THREE.Color('#d8c499');
+  const cookedTopColor = new THREE.Color('#dbd6ca');
 
   const riceSideMat = new THREE.MeshStandardMaterial({
     map: riceTextures.rawTex,
-    bumpMap: riceTextures.bumpTex,
-    bumpScale: 0.032,
     color: rawSideColor.clone(),
-    roughness: 0.68,
-    metalness: 0.02
+    roughness: 0.88,
+    metalness: 0.0
   });
   const riceTopCapMat = new THREE.MeshStandardMaterial({
     color: rawTopColor.clone(),
-    roughness: 0.74,
-    metalness: 0.01
+    roughness: 0.90,
+    metalness: 0.0
   });
 
-  const riceCylinderGeo = new THREE.CylinderGeometry(INNER_R - 0.012, INNER_R - 0.012, 1, 52, 1, false);
+  // Inset backing volume sits behind the 3D instanced grains so tiny gaps show authentic inter-grain shadow
+  const riceCylinderGeo = new THREE.CylinderGeometry(INNER_R - 0.030, INNER_R - 0.030, 1, 44, 1, false);
   const riceVolumeMesh = new THREE.Mesh(riceCylinderGeo, [riceSideMat, riceTopCapMat, riceTopCapMat]);
   potGroup.add(riceVolumeMesh);
 
-  // 260 Sculpted 3D Instanced Top Rice Kernels that physically plump up & turn snowy white as rice cooks!
-  const riceTopGroup = new THREE.Group();
-  potGroup.add(riceTopGroup);
+  // Lean adaptive instance budget: ~20 tris/grain + dynamic wallGrainsMesh.count keeps 60 FPS on mobile & desktop
+  const isLowTier = isCompact || window.innerWidth <= 600 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+  const WALL_COLS = isLowTier ? 28 : 36;
+  const WALL_ROWS = isLowTier ? 28 : 36;
+  const WALL_GRAIN_COUNT = WALL_COLS * WALL_ROWS;
+  const TOP_BED_COUNT = isLowTier ? 680 : 1120;
+  const FRONT_CREST_COUNT = isLowTier ? 72 : 108;
+  const TOP_GRAIN_COUNT = TOP_BED_COUNT + FRONT_CREST_COUNT;
 
-  const GRAIN_COUNT = 260;
-  const grainGeo = new THREE.SphereGeometry(0.056, 8, 6);
-  grainGeo.scale(1.12, 0.48, 0.58);
-  const rawGrainTint = new THREE.Color('#f2e2be');
-  const cookedGrainTint = new THREE.Color('#ffffff');
+  const grainGeo = createRiceGrainGeometry();
+  const rawGrainTint = new THREE.Color('#f7edd6');
+  const cookedGrainTint = new THREE.Color('#fbfaf6');
   const grainMat = new THREE.MeshStandardMaterial({
     color: rawGrainTint.clone(),
-    roughness: 0.44,
-    metalness: 0.02
+    roughness: 0.34,
+    metalness: 0.01,
+    envMapIntensity: 0.55
   });
-  const riceGrainsMesh = new THREE.InstancedMesh(grainGeo, grainMat, GRAIN_COUNT);
+
   const dummy = new THREE.Object3D();
-  const grainMeta = [];
+  const tmpMat = new THREE.Matrix4();
+  const tmpPos = new THREE.Vector3();
+  const tmpScale = new THREE.Vector3();
+  const tmpColor = new THREE.Color();
+
+  // Natural per-kernel pearl/ivory tonal variation (free on GPU via instanceColor)
+  const grainPalette = ['#ffffff', '#faf3e1', '#f2e7cb', '#fdfaf1', '#e8dcbe', '#f7f0dd'];
+
   let gSeed = 88421;
   const gRand = () => {
     gSeed = (gSeed * 1664525 + 1013904223) >>> 0;
     return gSeed / 4294967296;
   };
 
-  for (let i = 0; i < GRAIN_COUNT; i++) {
-    const r = Math.sqrt(gRand()) * (INNER_R - 0.08);
-    const theta = gRand() * Math.PI * 2;
-    const baseMound = (1 - (r / (INNER_R - 0.075))) * 0.052;
-    const jitterY = gRand() * 0.026;
-    const meta = {
+  // 5A. Cutaway Front-Window 3D Rice Grains sorted bottom-to-top so wallGrainsMesh.count culls hidden rows on GPU!
+  const wallGrainsMesh = new THREE.InstancedMesh(grainGeo, grainMat, WALL_GRAIN_COUNT);
+  wallGrainsMesh.frustumCulled = false;
+  const wallMeta = [];
+  const cutArcPad = 0.062;
+  const cutArcSpan = (HALF_CUT - cutArcPad) * 2;
+  const wallYMin = FLOOR_Y + 0.014;
+  const wallYSpan = MAX_INTERIOR_Y - 0.045 - wallYMin;
+
+  for (let row = 0; row < WALL_ROWS; row++) {
+    for (let col = 0; col < WALL_COLS; col++) {
+      const u = (col + 0.5 + (gRand() - 0.5) * 0.86) / WALL_COLS;
+      const v = (row + 0.5 + (gRand() - 0.5) * 0.80) / WALL_ROWS;
+      const theta = -HALF_CUT + cutArcPad + u * cutArcSpan;
+      const r = INNER_R - 0.020 + (gRand() - 0.5) * 0.012;
+      const rawY = wallYMin + v * wallYSpan;
+
+      dummy.rotation.set(
+        (gRand() - 0.5) * 0.62,
+        -theta + (gRand() - 0.5) * 0.48,
+        (gRand() - 0.5) * 0.90
+      );
+      dummy.updateMatrix();
+      const quat = dummy.quaternion.clone();
+
+      wallMeta.push({
+        x: Math.sin(theta) * r,
+        z: Math.cos(theta) * r,
+        rawY: rawY,
+        quat: quat,
+        baseLen: 0.92 + gRand() * 0.28,
+        baseGirth: 0.96 + gRand() * 0.26,
+        colorHex: grainPalette[Math.floor(gRand() * grainPalette.length)]
+      });
+    }
+  }
+  // Sort strictly ascending by rawY so activeCount slices cleanly from index 0..activeCount
+  wallMeta.sort((a, b) => a.rawY - b.rawY);
+  for (let i = 0; i < WALL_GRAIN_COUNT; i++) {
+    tmpColor.set(wallMeta[i].colorHex);
+    wallGrainsMesh.setColorAt(i, tmpColor);
+  }
+  if (wallGrainsMesh.instanceColor) wallGrainsMesh.instanceColor.needsUpdate = true;
+  potGroup.add(wallGrainsMesh);
+
+  // 5B. Top Rice Bed 3D Kernels (2 dense interlocking Vogel-spiral strata + front cutaway crest!)
+  const riceTopGroup = new THREE.Group();
+  potGroup.add(riceTopGroup);
+
+  const topGrainsMesh = new THREE.InstancedMesh(grainGeo, grainMat, TOP_GRAIN_COUNT);
+  topGrainsMesh.frustumCulled = false;
+  const topMeta = [];
+  const GOLDEN_ANGLE = 2.399963229728653;
+  const topMaxR = INNER_R - 0.044;
+
+  for (let i = 0; i < TOP_BED_COUNT; i++) {
+    const isUpperLayer = i >= Math.floor(TOP_BED_COUNT * 0.52);
+    const layerIndex = isUpperLayer ? (i - Math.floor(TOP_BED_COUNT * 0.52)) : i;
+    const layerTotal = isUpperLayer ? (TOP_BED_COUNT - Math.floor(TOP_BED_COUNT * 0.52)) : Math.floor(TOP_BED_COUNT * 0.52);
+
+    const frac = (layerIndex + 0.5) / layerTotal;
+    const r = Math.min(topMaxR, Math.sqrt(frac) * topMaxR + (gRand() - 0.5) * 0.025);
+    const theta = layerIndex * GOLDEN_ANGLE + (isUpperLayer ? 1.15 : 0) + (gRand() - 0.5) * 0.22;
+    const rFrac = clamp(r / topMaxR, 0, 1);
+    const baseMound = (1 - rFrac * rFrac) * 0.042;
+    const layerY = isUpperLayer ? (0.014 + gRand() * 0.018) : (gRand() * 0.012);
+
+    dummy.rotation.set(
+      (gRand() - 0.5) * 0.72,
+      gRand() * Math.PI * 2,
+      (gRand() - 0.5) * 0.72
+    );
+    dummy.updateMatrix();
+    const quat = dummy.quaternion.clone();
+
+    topMeta.push({
       x: Math.sin(theta) * r,
       z: Math.cos(theta) * r,
-      rFrac: r / (INNER_R - 0.075),
-      baseY: baseMound + jitterY,
-      rx: (gRand() - 0.5) * 0.62,
-      ry: gRand() * Math.PI * 2,
-      rz: (gRand() - 0.5) * 0.62,
-      baseScale: 0.86 + gRand() * 0.34,
+      rFrac: rFrac,
+      baseY: baseMound + layerY,
+      quat: quat,
+      baseLen: 0.88 + gRand() * 0.28,
+      baseGirth: 0.90 + gRand() * 0.24,
+      jostles: isUpperLayer && (i % 2 === 0),
       phase: gRand() * Math.PI * 2
-    };
-    grainMeta.push(meta);
-    dummy.position.set(meta.x, meta.baseY, meta.z);
-    dummy.rotation.set(meta.rx, meta.ry, meta.rz);
-    dummy.scale.set(meta.baseScale, meta.baseScale, meta.baseScale);
-    dummy.updateMatrix();
-    riceGrainsMesh.setMatrixAt(i, dummy.matrix);
-  }
-  riceGrainsMesh.instanceMatrix.needsUpdate = true;
-  riceTopGroup.add(riceGrainsMesh);
+    });
 
-  // Crisp Palay Gold border arc separating the rice bed from the water column (softens once cooked)
+    tmpColor.set(grainPalette[Math.floor(gRand() * grainPalette.length)]);
+    topGrainsMesh.setColorAt(i, tmpColor);
+  }
+
+  // Front-edge crest grains seamlessly bridging the vertical cutaway wall into the top surface
+  for (let j = 0; j < FRONT_CREST_COUNT; j++) {
+    const idx = TOP_BED_COUNT + j;
+    const u = (j + 0.5 + (gRand() - 0.5) * 0.8) / FRONT_CREST_COUNT;
+    const theta = -HALF_CUT + cutArcPad + u * cutArcSpan;
+    const r = INNER_R - 0.026 - gRand() * 0.038;
+
+    dummy.rotation.set(
+      (gRand() - 0.5) * 0.65,
+      -theta + (gRand() - 0.5) * 1.1,
+      (gRand() - 0.5) * 0.65
+    );
+    dummy.updateMatrix();
+    const quat = dummy.quaternion.clone();
+
+    topMeta.push({
+      x: Math.sin(theta) * r,
+      z: Math.cos(theta) * r,
+      rFrac: 0.96,
+      baseY: -0.004 + gRand() * 0.018,
+      quat: quat,
+      baseLen: 0.88 + gRand() * 0.26,
+      baseGirth: 0.90 + gRand() * 0.22,
+      jostles: j % 2 === 0,
+      phase: gRand() * Math.PI * 2
+    });
+
+    tmpColor.set(grainPalette[Math.floor(gRand() * grainPalette.length)]);
+    topGrainsMesh.setColorAt(idx, tmpColor);
+  }
+  if (topGrainsMesh.instanceColor) topGrainsMesh.instanceColor.needsUpdate = true;
+  riceTopGroup.add(topGrainsMesh);
+
+  // Delicate translucent golden horizon hairline separating dry rice from water (fades out once cooked)
   const rawRiceArcColor = new THREE.Color('#c48e2c');
-  const cookedRiceArcColor = new THREE.Color('#eae4d6');
-  const riceLineArcMat = new THREE.MeshBasicMaterial({ color: rawRiceArcColor.clone() });
+  const riceLineArcMat = new THREE.MeshBasicMaterial({
+    color: rawRiceArcColor.clone(),
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false
+  });
   const riceLineArc = new THREE.Mesh(
-    new THREE.TorusGeometry(INNER_R - 0.005, 0.016, 8, 44, HALF_CUT * 2),
+    new THREE.TorusGeometry(INNER_R - 0.004, 0.0075, 8, 44, HALF_CUT * 2),
     riceLineArcMat
   );
   riceLineArc.rotation.x = Math.PI / 2;
   riceLineArc.rotation.z = Math.PI / 2 - HALF_CUT;
+  riceLineArc.renderOrder = 3;
   potGroup.add(riceLineArc);
 
   // 6. Vivid Translucent Crystal-Teal 3D Water Layer (clear enough from above to see submerged rice grains!)
@@ -935,6 +1027,7 @@ function createPot3DInstance(container) {
     boilBlend: 0,
     steamBlend: 0,
     usingCookedTex: false,
+    lastStaticGrainKey: '',
     targetYaw: DEFAULT_YAW,
     currentYaw: DEFAULT_YAW,
     targetPitch: DEFAULT_PITCH,
@@ -952,6 +1045,7 @@ function createPot3DInstance(container) {
     disposed: false,
     rafId: null,
     lastTime: performance.now(),
+    lastRenderAt: 0,
     elapsed: 0
   };
 
@@ -1030,10 +1124,11 @@ function createPot3DInstance(container) {
     const riceTop = sim.riceTop;
     const waterAboveH = Math.max(0, sim.remainingWaterAbove);
 
-    // 1. Update Rice Cylinder height, texture swap & whitening color
-    riceVolumeMesh.scale.set(1, riceH, 1);
-    riceVolumeMesh.position.y = FLOOR_Y + riceH * 0.5;
-    riceTopGroup.position.y = riceTop - 0.008;
+    // 1. Update inset shadow-grout backing cylinder & delicate water/rice horizon line
+    const coreH = Math.max(0.05, riceH - 0.014);
+    riceVolumeMesh.scale.set(1, coreH, 1);
+    riceVolumeMesh.position.y = FLOOR_Y + coreH * 0.5;
+    riceTopGroup.position.y = riceTop - 0.014;
     riceLineArc.position.y = riceTop;
 
     const whitenT = smoothstep(0.22, 0.88, p);
@@ -1046,26 +1141,74 @@ function createPot3DInstance(container) {
     riceSideMat.color.copy(rawSideColor).lerp(cookedSideColor, whitenT);
     riceTopCapMat.color.copy(rawTopColor).lerp(cookedTopColor, whitenT);
     grainMat.color.copy(rawGrainTint).lerp(cookedGrainTint, whitenT);
-    grainMat.roughness = lerp(0.42, state.texture === 'Soft' ? 0.34 : 0.62, whitenT);
-    riceLineArcMat.color.copy(rawRiceArcColor).lerp(cookedRiceArcColor, smoothstep(0.65, 0.94, p));
+    grainMat.roughness = lerp(0.30, state.texture === 'Soft' ? 0.36 : 0.55, whitenT);
+    riceLineArcMat.opacity = 0.72 * (1 - smoothstep(0.62, 0.88, p));
+    riceLineArc.visible = riceLineArcMat.opacity > 0.02;
 
-    // 2. Plump individual 3D top kernels + gentle simmering jostle + center fluff mound!
-    const plumpXY = lerp(1.0, state.texture === 'Soft' ? 1.44 : 1.34, sim.swellT);
-    const plumpY = lerp(1.0, state.texture === 'Soft' ? 1.62 : 1.50, sim.swellT);
-    const moundExtra = sim.swellT * 0.065;
-    const jostleAmp = state.boilBlend * (1 - smoothstep(0.68, 0.92, p)) * 0.014;
+    // 2. Real-scale 3D instanced grains (zero CPU matrix rebuilds when idle!)
+    const plumpLen = lerp(1.0, state.texture === 'Soft' ? 1.28 : (state.texture === 'Firm' ? 1.18 : 1.24), sim.swellT);
+    const plumpGirth = lerp(1.0, state.texture === 'Soft' ? 1.56 : (state.texture === 'Firm' ? 1.38 : 1.48), sim.swellT);
+    const moundExtra = sim.swellT * 0.058;
+    const jostleAmp = state.boilBlend * (1 - smoothstep(0.68, 0.92, p)) * 0.013;
 
-    for (let i = 0; i < GRAIN_COUNT; i++) {
-      const m = grainMeta[i];
-      const jostle = jostleAmp > 0.0005 ? Math.sin(t * 9.5 + m.phase) * jostleAmp : 0;
-      const dome = (1 - m.rFrac * m.rFrac) * moundExtra;
-      dummy.position.set(m.x, m.baseY + dome + jostle, m.z);
-      dummy.rotation.set(m.rx, m.ry, m.rz);
-      dummy.scale.set(m.baseScale * plumpXY, m.baseScale * plumpY, m.baseScale * plumpXY);
-      dummy.updateMatrix();
-      riceGrainsMesh.setMatrixAt(i, dummy.matrix);
+    const staticKey =
+      state.baseRiceH.toFixed(4) + '|' +
+      sim.swellT.toFixed(3) + '|' +
+      state.texture;
+    const needsFullRebuild = staticKey !== state.lastStaticGrainKey;
+
+    if (needsFullRebuild) {
+      state.lastStaticGrainKey = staticKey;
+      const rawRiceTop = FLOOR_Y + state.baseRiceH;
+      const expandScale = state.baseRiceH > 0.001 ? (sim.riceH / state.baseRiceH) : 1;
+
+      // Update cutaway front-wall grains: true grain size, GPU-culled via wallGrainsMesh.count!
+      const wallCutY = rawRiceTop - 0.005;
+      let activeWallCount = 0;
+      for (let i = 0; i < WALL_GRAIN_COUNT; i++) {
+        const m = wallMeta[i];
+        if (m.rawY > wallCutY) break;
+        const y = FLOOR_Y + (m.rawY - FLOOR_Y) * expandScale;
+        tmpMat.compose(
+          tmpPos.set(m.x, y, m.z),
+          m.quat,
+          tmpScale.set(m.baseLen * plumpLen, m.baseGirth * plumpGirth, m.baseGirth * plumpGirth)
+        );
+        wallGrainsMesh.setMatrixAt(activeWallCount, tmpMat);
+        activeWallCount++;
+      }
+      wallGrainsMesh.count = activeWallCount;
+      wallGrainsMesh.instanceMatrix.needsUpdate = true;
+
+      // Update full top bed + front-edge crest grains
+      for (let i = 0; i < TOP_GRAIN_COUNT; i++) {
+        const m = topMeta[i];
+        const dome = (1 - m.rFrac * m.rFrac) * moundExtra;
+        const jostle = (jostleAmp > 0.0005 && m.jostles) ? Math.sin(t * 9.5 + m.phase) * jostleAmp : 0;
+        tmpMat.compose(
+          tmpPos.set(m.x, m.baseY + dome + jostle, m.z),
+          m.quat,
+          tmpScale.set(m.baseLen * plumpLen, m.baseGirth * plumpGirth, m.baseGirth * plumpGirth)
+        );
+        topGrainsMesh.setMatrixAt(i, tmpMat);
+      }
+      topGrainsMesh.instanceMatrix.needsUpdate = true;
+    } else if (jostleAmp > 0.0005) {
+      // During steady simmer, only jostle the subset of upper surface kernels (~300-450 grains)
+      for (let i = 0; i < TOP_GRAIN_COUNT; i++) {
+        const m = topMeta[i];
+        if (!m.jostles) continue;
+        const dome = (1 - m.rFrac * m.rFrac) * moundExtra;
+        const jostle = Math.sin(t * 9.5 + m.phase) * jostleAmp;
+        tmpMat.compose(
+          tmpPos.set(m.x, m.baseY + dome + jostle, m.z),
+          m.quat,
+          tmpScale.set(m.baseLen * plumpLen, m.baseGirth * plumpGirth, m.baseGirth * plumpGirth)
+        );
+        topGrainsMesh.setMatrixAt(i, tmpMat);
+      }
+      topGrainsMesh.instanceMatrix.needsUpdate = true;
     }
-    riceGrainsMesh.instanceMatrix.needsUpdate = true;
 
     // 3. Water Column & Surface (visibly drops, turns gently starchy while boiling, then disappears once absorbed!)
     const showWater = sim.waterAlpha > 0.02 && waterAboveH > 0.008;
@@ -1077,8 +1220,8 @@ function createPot3DInstance(container) {
       const starchT = smoothstep(0.10, 0.65, p);
       waterSideMat.color.copy(freshWaterSideColor).lerp(starchyWaterSideColor, starchT);
       waterTopMat.color.copy(freshWaterTopColor).lerp(starchyWaterTopColor, starchT);
-      waterSideMat.opacity = 0.56 * sim.waterAlpha;
-      waterTopMat.opacity = lerp(0.42, 0.58, starchT) * sim.waterAlpha;
+      waterSideMat.opacity = 0.52 * sim.waterAlpha;
+      waterTopMat.opacity = lerp(0.36, 0.54, starchT) * sim.waterAlpha;
       waterMeniscusMat.opacity = sim.waterAlpha;
 
       waterVolumeMesh.scale.set(1, Math.max(0.01, waterAboveH), 1);
@@ -1308,6 +1451,25 @@ function createPot3DInstance(container) {
     state.rafId = null;
 
     if (!state.inView || document.hidden) return;
+
+    // Run uncapped 60fps during active interaction/cooking/transitions; throttle subtle ambient idle shimmer to ~30fps
+    const isActiveMotion =
+      state.dragging ||
+      state.isBoiling ||
+      Math.abs(state.targetCookProgress - state.currentCookProgress) > 0.002 ||
+      Math.abs(state.targetYaw - state.currentYaw) > 0.002 ||
+      Math.abs(state.targetPitch - state.currentPitch) > 0.002 ||
+      Math.abs(state.targetZoom - state.currentZoom) > 0.002 ||
+      state.boilBlend > 0.02 ||
+      state.steamBlend > 0.02;
+
+    if (!isActiveMotion && state.lastRenderAt && (now - state.lastRenderAt) < 31) {
+      if (!isReducedMotion()) {
+        state.rafId = requestAnimationFrame(tick);
+      }
+      return;
+    }
+    state.lastRenderAt = now;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTime) / 1000));
     state.lastTime = now;
@@ -1561,7 +1723,6 @@ function createPot3DInstance(container) {
     });
     riceTextures.rawTex.dispose();
     riceTextures.cookedTex.dispose();
-    riceTextures.bumpTex.dispose();
     shadowTex.dispose();
     burnerTex.dispose();
     glassTex.dispose();
