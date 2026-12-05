@@ -76,25 +76,35 @@
 
     const invBody = document.getElementById("admin-inv-tbody");
     if (invBody && Array.isArray(store.inventory)) {
-      let html = "";
-      for (let i = 0; i < store.inventory.length; i++) {
-        const row = store.inventory[i];
-        const isLow = Number(row.stock) < 20;
-        const safeName = escapeHtml(row.name);
-        html +=
-          '<tr class="' + (isLow ? 'row-low' : '') + '">' +
-            '<td>' + safeName + '</td>' +
-            '<td>' + Number(row.stock) + ' sacks</td>' +
-            '<td>' + (isLow ? 'Low Stock (&lt; 20)' : 'In Stock') + '</td>' +
-            '<td>' +
-              '<div class="inline-controls">' +
-                '<button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(' + i + ', -5)" aria-label="Decrease ' + safeName + ' stock by 5">-5</button>' +
-                '<button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(' + i + ', 5)" aria-label="Increase ' + safeName + ' stock by 5">+5</button>' +
-              '</div>' +
-            '</td>' +
-          '</tr>';
+      if (store.inventory.length === 0 && typeof global.renderEmptyStateMarkup === "function") {
+        invBody.innerHTML =
+          '<tr><td colspan="4" class="empty-state-table-cell">' +
+            global.renderEmptyStateMarkup({
+              title: "No rice stock recorded",
+              message: "Add inventory rows in the mill store to track 25 kg and 50 kg sack stock."
+            }) +
+          '</td></tr>';
+      } else {
+        let html = "";
+        for (let i = 0; i < store.inventory.length; i++) {
+          const row = store.inventory[i];
+          const isLow = Number(row.stock) < 20;
+          const safeName = escapeHtml(row.name);
+          html +=
+            '<tr class="' + (isLow ? 'row-low' : '') + '">' +
+              '<td>' + safeName + '</td>' +
+              '<td>' + Number(row.stock) + ' sacks</td>' +
+              '<td>' + (isLow ? 'Low Stock (&lt; 20)' : 'In Stock') + '</td>' +
+              '<td>' +
+                '<div class="inline-controls">' +
+                  '<button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(' + i + ', -5)" aria-label="Decrease ' + safeName + ' stock by 5">-5</button>' +
+                  '<button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(' + i + ', 5)" aria-label="Increase ' + safeName + ' stock by 5">+5</button>' +
+                '</div>' +
+              '</td>' +
+            '</tr>';
+        }
+        invBody.innerHTML = html;
       }
-      invBody.innerHTML = html;
     }
 
     const orderCountEl = document.getElementById("admin-order-count");
@@ -104,28 +114,40 @@
 
     const ordBody = document.getElementById("admin-orders-tbody");
     if (ordBody && Array.isArray(store.orders)) {
-      const statuses = ["Order placed", "Milled and packed", "Out for delivery", "Delivered"];
-      let html = "";
-      for (let i = 0; i < store.orders.length; i++) {
-        const ord = store.orders[i];
-        let opts = "";
-        for (let s = 0; s < statuses.length; s++) {
-          const st = statuses[s];
-          opts += '<option value="' + escapeHtml(st) + '"' + (ord.status === st ? ' selected' : '') + '>' + escapeHtml(st) + '</option>';
+      if (store.orders.length === 0 && typeof global.renderEmptyStateMarkup === "function") {
+        ordBody.innerHTML =
+          '<tr><td colspan="4" class="empty-state-table-cell">' +
+            global.renderEmptyStateMarkup({
+              title: "No customer orders yet",
+              message: "Orders placed from the Shop will appear here automatically.",
+              ctaLabel: "Open Shop",
+              ctaHref: "shop.php"
+            }) +
+          '</td></tr>';
+      } else {
+        const statuses = ["Order placed", "Milled and packed", "Out for delivery", "Delivered"];
+        let html = "";
+        for (let i = 0; i < store.orders.length; i++) {
+          const ord = store.orders[i];
+          let opts = "";
+          for (let s = 0; s < statuses.length; s++) {
+            const st = statuses[s];
+            opts += '<option value="' + escapeHtml(st) + '"' + (ord.status === st ? ' selected' : '') + '>' + escapeHtml(st) + '</option>';
+          }
+          html +=
+            '<tr>' +
+              '<td><a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" class="admin-order-link">' + escapeHtml(ord.id) + '</a></td>' +
+              '<td>' + escapeHtml(ord.summary) + '</td>' +
+              '<td>' + escapeHtml(ord.total) + '</td>' +
+              '<td>' +
+                '<select onchange="playClick(); updateAdminOrderStatus(' + i + ', this.value)" aria-label="Order status for ' + escapeHtml(ord.id) + '">' +
+                  opts +
+                '</select>' +
+              '</td>' +
+            '</tr>';
         }
-        html +=
-          '<tr>' +
-            '<td><a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" class="admin-order-link">' + escapeHtml(ord.id) + '</a></td>' +
-            '<td>' + escapeHtml(ord.summary) + '</td>' +
-            '<td>' + escapeHtml(ord.total) + '</td>' +
-            '<td>' +
-              '<select onchange="playClick(); updateAdminOrderStatus(' + i + ', this.value)" aria-label="Order status for ' + escapeHtml(ord.id) + '">' +
-                opts +
-              '</select>' +
-            '</td>' +
-          '</tr>';
+        ordBody.innerHTML = html;
       }
-      ordBody.innerHTML = html;
     }
 
     const medBody = document.getElementById("admin-media-tbody");

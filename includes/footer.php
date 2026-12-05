@@ -21,22 +21,25 @@ $clientBootstrap = array_merge([
     <script id="ricemill-page-data" type="application/json"><?= json_encode($clientBootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
   </main>
 
-  <!-- SLIDE-OUT CART DRAWER -->
+  <!-- SLIDE-OUT CART DRAWER (Desktop side drawer -> Mobile compact floating bottom sheet) -->
   <div class="backdrop" id="cart-backdrop" onclick="toggleCartDrawer(false)"></div>
   <aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-drawer-title" inert>
-    <div>
+    <div class="cart-sheet-top">
+      <div class="cart-sheet-handle-wrap" id="cart-sheet-handle" aria-hidden="true">
+        <span class="cart-sheet-handle"></span>
+      </div>
       <div class="cart-header">
         <h2 id="cart-drawer-title" class="section-heading-sm">Your Sack Cart</h2>
         <button type="button" id="cart-close-btn" onclick="playClick(); toggleCartDrawer(false)" aria-label="Close cart drawer">Close</button>
       </div>
     </div>
     <div class="cart-items-list" id="cart-items-container"></div>
-    <div class="cart-footer">
+    <div class="cart-footer" id="cart-footer"<?= $cartSummary['count'] === 0 ? ' hidden' : '' ?>>
       <div class="cart-subtotal-row">
         <span>Subtotal</span>
         <span id="cart-subtotal-display"><?= h(format_peso((int) $cartSummary['subtotal'])) ?></span>
       </div>
-      <button type="button" class="btn-primary btn-full" id="place-order-btn" onclick="placeOrder()" <?= $cartSummary['count'] === 0 ? 'disabled' : '' ?>>Place Order</button>
+      <button type="button" class="btn-primary btn-pill btn-full" id="place-order-btn" onclick="placeOrder()" <?= $cartSummary['count'] === 0 ? 'disabled' : '' ?>>Place Order</button>
     </div>
   </aside>
 
@@ -76,6 +79,15 @@ $clientBootstrap = array_merge([
         <ellipse cx="16.2" cy="29.4" rx="2.1" ry="1.25" fill="#e8a482" opacity="0.72"/>
         <ellipse cx="31.8" cy="29.4" rx="2.1" ry="1.25" fill="#e8a482" opacity="0.72"/>
         <path d="M21 29.8 Q24 33 27 29.8" fill="none" stroke="#1a2c1f" stroke-width="1.65" stroke-linecap="round"/>
+      </symbol>
+      <!-- Jhosz Rice Mill Empty-State Woven Rice Sack & Palay Logo Mark -->
+      <symbol id="mill-empty-sack-mark" viewBox="0 0 64 64">
+        <path d="M23 13 L20 20 H44 L41 13 C38 15 26 15 23 13 Z" fill="#F4ECDA" stroke="#1F4E3D" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M20 20 C14 27 12 37 14 47 C15 51.5 18.5 54 24 54 H40 C45.5 54 49 51.5 50 47 C52 37 50 27 44 20 Z" fill="#FAF8F5" stroke="#1F4E3D" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M19 21 H45" stroke="#C89B3C" stroke-width="3" stroke-linecap="round"/>
+        <path d="M32 29 C35.2 31.6 36.2 35.8 35.2 39.8 C34.3 43.2 32 45 32 45 C32 45 29.7 43.2 28.8 39.8 C27.8 35.8 28.8 31.6 32 29 Z" fill="#EBF2EE" stroke="#1F4E3D" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M32 32 V42" stroke="#C89B3C" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M46 15 C50 13 53.5 15 53 18.5 C49.5 19.5 46.5 17.8 46 15 Z" fill="#C89B3C" stroke="#1F4E3D" stroke-width="1.6" stroke-linejoin="round"/>
       </symbol>
     </defs>
   </svg>

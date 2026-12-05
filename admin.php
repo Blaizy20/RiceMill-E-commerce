@@ -60,21 +60,37 @@ require_once __DIR__ . '/includes/header.php';
           </tr>
         </thead>
         <tbody id="admin-inv-tbody">
-          <?php foreach ($store['inventory'] as $idx => $row):
-            $isLow = ((int) $row['stock']) < 20;
-          ?>
-            <tr class="<?= $isLow ? 'row-low' : '' ?>">
-              <td><?= h($row['name']) ?></td>
-              <td><?= (int) $row['stock'] ?> sacks</td>
-              <td><?= $isLow ? 'Low Stock (&lt; 20)' : 'In Stock' ?></td>
-              <td>
-                <div class="inline-controls">
-                  <button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(<?= (int) $idx ?>, -5)" aria-label="Decrease <?= h($row['name']) ?> stock by 5">-5</button>
-                  <button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(<?= (int) $idx ?>, 5)" aria-label="Increase <?= h($row['name']) ?> stock by 5">+5</button>
+          <?php if (empty($store['inventory'])): ?>
+            <tr>
+              <td colspan="4" class="empty-state-table-cell">
+                <div class="empty-state-box">
+                  <div class="empty-state-emblem-wrap" aria-hidden="true">
+                    <svg class="empty-state-emblem" width="48" height="48" viewBox="0 0 64 64" focusable="false">
+                      <use href="#mill-empty-sack-mark"></use>
+                    </svg>
+                  </div>
+                  <strong class="empty-state-title">No rice stock recorded</strong>
+                  <p class="empty-state-copy">Add inventory rows in the mill store to track 25 kg and 50 kg sack stock.</p>
                 </div>
               </td>
             </tr>
-          <?php endforeach; ?>
+          <?php else: ?>
+            <?php foreach ($store['inventory'] as $idx => $row):
+              $isLow = ((int) $row['stock']) < 20;
+            ?>
+              <tr class="<?= $isLow ? 'row-low' : '' ?>">
+                <td><?= h($row['name']) ?></td>
+                <td><?= (int) $row['stock'] ?> sacks</td>
+                <td><?= $isLow ? 'Low Stock (&lt; 20)' : 'In Stock' ?></td>
+                <td>
+                  <div class="inline-controls">
+                    <button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(<?= (int) $idx ?>, -5)" aria-label="Decrease <?= h($row['name']) ?> stock by 5">-5</button>
+                    <button type="button" class="btn-stepper" onclick="playClick(); adjustAdminStock(<?= (int) $idx ?>, 5)" aria-label="Increase <?= h($row['name']) ?> stock by 5">+5</button>
+                  </div>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </tbody>
       </table>
     </div>
@@ -93,20 +109,37 @@ require_once __DIR__ . '/includes/header.php';
           </tr>
         </thead>
         <tbody id="admin-orders-tbody">
-          <?php foreach ($store['orders'] as $idx => $ord): ?>
+          <?php if (empty($store['orders'])): ?>
             <tr>
-              <td><a href="confirmation.php?order=<?= rawurlencode($ord['id']) ?>" class="admin-order-link"><?= h($ord['id']) ?></a></td>
-              <td><?= h($ord['summary']) ?></td>
-              <td><?= h($ord['total']) ?></td>
-              <td>
-                <select onchange="playClick(); updateAdminOrderStatus(<?= (int) $idx ?>, this.value)" aria-label="Order status for <?= h($ord['id']) ?>">
-                  <?php foreach ($orderStatuses as $st): ?>
-                    <option value="<?= h($st) ?>"<?= ($ord['status'] ?? '') === $st ? ' selected' : '' ?>><?= h($st) ?></option>
-                  <?php endforeach; ?>
-                </select>
+              <td colspan="4" class="empty-state-table-cell">
+                <div class="empty-state-box">
+                  <div class="empty-state-emblem-wrap" aria-hidden="true">
+                    <svg class="empty-state-emblem" width="48" height="48" viewBox="0 0 64 64" focusable="false">
+                      <use href="#mill-empty-sack-mark"></use>
+                    </svg>
+                  </div>
+                  <strong class="empty-state-title">No customer orders yet</strong>
+                  <p class="empty-state-copy">Orders placed from the Shop will appear here automatically.</p>
+                  <a href="shop.php" class="btn-link btn-primary btn-pill empty-state-cta">Open Shop <span aria-hidden="true">&rarr;</span></a>
+                </div>
               </td>
             </tr>
-          <?php endforeach; ?>
+          <?php else: ?>
+            <?php foreach ($store['orders'] as $idx => $ord): ?>
+              <tr>
+                <td><a href="confirmation.php?order=<?= rawurlencode($ord['id']) ?>" class="admin-order-link"><?= h($ord['id']) ?></a></td>
+                <td><?= h($ord['summary']) ?></td>
+                <td><?= h($ord['total']) ?></td>
+                <td>
+                  <select onchange="playClick(); updateAdminOrderStatus(<?= (int) $idx ?>, this.value)" aria-label="Order status for <?= h($ord['id']) ?>">
+                    <?php foreach ($orderStatuses as $st): ?>
+                      <option value="<?= h($st) ?>"<?= ($ord['status'] ?? '') === $st ? ' selected' : '' ?>><?= h($st) ?></option>
+                    <?php endforeach; ?>
+                  </select>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </tbody>
       </table>
     </div>

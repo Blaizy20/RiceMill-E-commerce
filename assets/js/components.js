@@ -713,6 +713,32 @@
     }
   }
 
+  /* SHARED BRANDED EMPTY STATE HELPER */
+  function renderEmptyStateMarkup(opts) {
+    const cfg = opts || {};
+    const title = cfg.title || "Nothing here yet";
+    const message = cfg.message || "Explore our freshly milled Bulacan rice sacks to get started.";
+    const ctaLabel = cfg.ctaLabel || "";
+    const ctaHref = cfg.ctaHref || "";
+    const ctaAttr = cfg.ctaAttr || "";
+    return (
+      '<div class="empty-state-box">' +
+        '<div class="empty-state-emblem-wrap" aria-hidden="true">' +
+          '<svg class="empty-state-emblem" width="48" height="48" viewBox="0 0 64 64" focusable="false">' +
+            '<use href="#mill-empty-sack-mark"></use>' +
+          '</svg>' +
+        '</div>' +
+        '<strong class="empty-state-title">' + title + '</strong>' +
+        '<p class="empty-state-copy">' + message + '</p>' +
+        (ctaLabel && ctaHref
+          ? '<a href="' + ctaHref + '" class="btn-link btn-primary btn-pill empty-state-cta"' + (ctaAttr ? ' ' + ctaAttr : '') + '>' +
+              ctaLabel + ' <span aria-hidden="true">&rarr;</span>' +
+            '</a>'
+          : '') +
+      '</div>'
+    );
+  }
+
   /* PHP SESSION-BACKED CART DRAWER */
   function renderCartDrawer(cartSummary) {
     const summary = cartSummary || { items: [], count: 0, subtotal: 0 };
@@ -720,6 +746,8 @@
     const countEl = document.getElementById("nav-cart-count");
     const subtotalEl = document.getElementById("cart-subtotal-display");
     const placeBtn = document.getElementById("place-order-btn");
+    const cartFooter = document.getElementById("cart-footer");
+    const isEmpty = !summary.items || summary.items.length === 0;
 
     const nextSubtotal = Number(summary.subtotal || 0);
     if (countEl) {
@@ -738,11 +766,18 @@
       }
       lastCartSubtotalVal = nextSubtotal;
     }
-    if (placeBtn) placeBtn.disabled = !summary.items || summary.items.length === 0;
+    if (placeBtn) placeBtn.disabled = isEmpty;
+    if (cartFooter) cartFooter.hidden = isEmpty;
 
     if (!container) return;
-    if (!summary.items || summary.items.length === 0) {
-      container.innerHTML = '<p class="cart-empty-msg">Your cart is empty. Add a 25 kg or 50 kg rice sack from the <a href="shop.php" class="cart-empty-link">Shop</a> to place an order.</p>';
+    if (isEmpty) {
+      container.innerHTML = renderEmptyStateMarkup({
+        title: "Your sack cart is empty",
+        message: "Pick a freshly milled 25 kg or 50 kg Bulacan rice sack to start your order.",
+        ctaLabel: "Browse Rice Sacks",
+        ctaHref: "shop.php",
+        ctaAttr: 'onclick="playClick(); toggleCartDrawer(false)"'
+      });
       return;
     }
 
@@ -752,7 +787,7 @@
       html +=
         '<div class="cart-item-row">' +
           '<div class="cart-item-head">' +
-            '<strong>' + item.productName + ' (' + item.sizeKg + ' kg)</strong>' +
+            '<strong>' + item.productName + ' <span class="cart-item-size">(' + item.sizeKg + '&nbsp;kg)</span></strong>' +
             '<span class="tabular-nums">' + formatPeso(item.lineTotal) + '</span>' +
           '</div>' +
           '<div class="cart-item-actions">' +
@@ -824,17 +859,78 @@
     const drawer = document.getElementById("cart-drawer");
     const backdrop = document.getElementById("cart-backdrop");
     const navBtn = document.getElementById("cart-nav-btn");
-    if (drawer) drawer.classList.toggle("open", open);
+    if (drawer) {
+      drawer.style.transform = "";
+      drawer.classList.remove("is-swiping");
+      drawer.classList.toggle("open", open);
+    }
     if (backdrop) backdrop.classList.toggle("open", open);
     if (navBtn) navBtn.setAttribute("aria-expanded", open ? "true" : "false");
     document.body.classList.toggle("modal-open", open);
 
     if (open) {
+      const toastEl = document.getElementById("site-toast");
+      if (toastEl) toastEl.classList.remove("show");
       if (typeof global.toggleChatWidget === "function") global.toggleChatWidget(false);
       activateOverlayFocus(drawer, document.getElementById("cart-close-btn"));
     } else {
       releaseOverlayFocus(drawer);
     }
+  }
+
+  /* MOBILE COMPACT BOTTOM SHEET SWIPE-DOWN TO DISMISS */
+  function initCartSheetSwipe() {
+    const drawer = document.getElementById("cart-drawer");
+    const topZone = drawer ? drawer.querySelector(".cart-sheet-top") : null;
+    if (!drawer || !topZone || topZone.dataset.swipeWired) return;
+    topZone.dataset.swipeWired = "1";
+
+    let startY = 0;
+    let currentDy = 0;
+    let swiping = false;
+    let startedAt = 0;
+
+    topZone.addEventListener("pointerdown", function (e) {
+      if (window.innerWidth > 640) return;
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      if (!drawer.classList.contains("open")) return;
+      swiping = true;
+      startY = e.clientY;
+      currentDy = 0;
+      startedAt = Date.now();
+      drawer.classList.add("is-swiping");
+      if (typeof topZone.setPointerCapture === "function") {
+        try { topZone.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+    });
+
+    topZone.addEventListener("pointermove", function (e) {
+      if (!swiping) return;
+      currentDy = Math.max(0, e.clientY - startY);
+      drawer.style.transform = "translateY(" + currentDy + "px)";
+    });
+
+    function endSwipe(e) {
+      if (!swiping) return;
+      swiping = false;
+      drawer.classList.remove("is-swiping");
+      if (e && typeof topZone.releasePointerCapture === "function") {
+        try {
+          if (topZone.hasPointerCapture && topZone.hasPointerCapture(e.pointerId)) {
+            topZone.releasePointerCapture(e.pointerId);
+          }
+        } catch (err) {}
+      }
+      const elapsed = Math.max(1, Date.now() - startedAt);
+      const velocity = currentDy / elapsed;
+      drawer.style.transform = "";
+      if (currentDy > 64 || (currentDy > 26 && velocity > 0.45)) {
+        toggleCartDrawer(false);
+      }
+    }
+
+    topZone.addEventListener("pointerup", endSwipe);
+    topZone.addEventListener("pointercancel", endSwipe);
   }
 
   function placeOrder() {
@@ -1047,6 +1143,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     initNativeDialogs();
+    initCartSheetSwipe();
     syncGlideTracks(document, false);
     initScrollSettlers(document);
     if (document.fonts && document.fonts.ready) {
@@ -1060,6 +1157,7 @@
   });
 
   global.RiceMotion = RiceMotion;
+  global.renderEmptyStateMarkup = renderEmptyStateMarkup;
   global.showToast = showToast;
   global.toggleMediaNotes = toggleMediaNotes;
   global.computeWater = computeWater;
