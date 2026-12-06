@@ -765,8 +765,10 @@ function http_post_json(string $url, array $body, array $headers, int $timeoutSe
     ];
 }
 
-function http_get_json(string $url, int $timeoutSec = 6): array
+function http_get_json(string $url, int $timeoutSec = 6, array $headers = []): array
 {
+    $headers[] = 'User-Agent: JhoszRiceMill-Butil/1.0';
+    $headers[] = 'Accept: application/json';
     $responseRaw = false;
     $statusCode = 0;
 
@@ -777,6 +779,9 @@ function http_get_json(string $url, int $timeoutSec = 6): array
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => $timeoutSec,
                 CURLOPT_CONNECTTIMEOUT => 4,
+                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                CURLOPT_USERAGENT => 'JhoszRiceMill-Butil/1.0',
+                CURLOPT_HTTPHEADER => $headers,
             ]);
             $responseRaw = curl_exec($ch);
             $statusCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -786,6 +791,8 @@ function http_get_json(string $url, int $timeoutSec = 6): array
         $ctx = stream_context_create([
             'http' => [
                 'method' => 'GET',
+                'protocol_version' => 1.1,
+                'header' => implode("\r\n", $headers) . "\r\nConnection: close\r\n",
                 'timeout' => $timeoutSec,
                 'ignore_errors' => true,
             ],
@@ -800,6 +807,62 @@ function http_get_json(string $url, int $timeoutSec = 6): array
         'status' => $statusCode,
         'body' => is_string($responseRaw) ? $responseRaw : '',
     ];
+}
+
+/**
+ * Dynamically query /models on an OpenAI-compatible provider (e.g. Groq) to find
+ * an active chat model ID for the user's account when hardcoded defaults return 404.
+ */
+function discover_groq_chat_models(string $apiKey): array
+{
+    if ($apiKey === '') {
+        return [];
+    }
+    $res = http_get_json('https://api.groq.com/openai/v1/models', 6, [
+        'Authorization: Bearer ' . $apiKey,
+    ]);
+    if ($res['status'] < 200 || $res['status'] >= 300 || $res['body'] === '') {
+        return [];
+    }
+    $decoded = json_decode($res['body'], true);
+    $items = $decoded['data'] ?? [];
+    if (!is_array($items)) {
+        return [];
+    }
+
+    $skipPattern = '/whisper|tts|playai|orpheus|guard|safeguard|embed|moderation|audio|speech|vision-preview/i';
+    $scored = [];
+    foreach ($items as $item) {
+        if (!is_array($item) || empty($item['id']) || !is_string($item['id'])) {
+            continue;
+        }
+        if (isset($item['active']) && $item['active'] === false) {
+            continue;
+        }
+        $id = trim($item['id']);
+        if ($id === '' || preg_match($skipPattern, $id)) {
+            continue;
+        }
+        // Rank fast general chat models highest
+        $score = 10;
+        if (preg_match('/gpt-oss-20b/i', $id)) {
+            $score = 100;
+        } elseif (preg_match('/llama-3\.3-70b/i', $id)) {
+            $score = 95;
+        } elseif (preg_match('/llama-3\.1-8b/i', $id)) {
+            $score = 90;
+        } elseif (preg_match('/qwen/i', $id)) {
+            $score = 85;
+        } elseif (preg_match('/gpt-oss-120b/i', $id)) {
+            $score = 80;
+        } elseif (preg_match('/llama|gemma|mixtral|kimi|deepseek/i', $id)) {
+            $score = 70;
+        }
+        $scored[] = ['id' => $id, 'score' => $score];
+    }
+
+    usort($scored, static fn(array $a, array $b): int => $b['score'] <=> $a['score']);
+    return array_slice(array_column($scored, 'id'), 0, 4);
 }
 
 /**
@@ -837,7 +900,7 @@ function call_openai_compat_chat(
     $body = [
         'model' => $model,
         'messages' => $messages,
-        'max_tokens' => 380,
+        'max_tokens' => 900,
         'temperature' => 0.65,
     ];
 
@@ -2088,7 +2151,7 @@ if ($replyText === '') {
         'groq' => [
             'key' => load_env_secret('GROQ_API_KEY'),
             'url' => 'https://api.groq.com/openai/v1/chat/completions',
-            'model' => load_env_secret('GROQ_MODEL') ?: 'llama-3.3-70b-versatile',
+            'model' => load_env_secret('GROQ_MODEL') ?: 'openai/gpt-oss-20b',
             'headers' => [],
         ],
         'cerebras' => [
@@ -2243,13 +2306,28 @@ if ($replyText === '') {
         }
 
         $triedAnyProvider = true;
-        $modelsToTry = $prov === 'groq'
-            ? array_values(array_unique([$cfg['model'], 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']))
-            : [$cfg['model']];
+        if ($prov === 'groq') {
+            $cachedGroqModel = isset($_SESSION['groq_active_model']) && is_string($_SESSION['groq_active_model'])
+                ? trim($_SESSION['groq_active_model'])
+                : '';
+            $modelsToTry = array_values(array_unique(array_filter([
+                $cachedGroqModel,
+                $cfg['model'],
+                'openai/gpt-oss-20b',
+                'openai/gpt-oss-120b',
+                'qwen/qwen3.8-27b',
+                'llama-3.3-70b-versatile',
+                'llama-3.1-8b-instant',
+            ])));
+        } else {
+            $modelsToTry = [$cfg['model']];
+        }
 
         $lastSt = 0;
         $lastErrCode = '';
+        $triedModels = [];
         foreach ($modelsToTry as $modelCandidate) {
+            $triedModels[$modelCandidate] = true;
             $aiRes = call_openai_compat_chat(
                 $cfg['url'],
                 $cfg['key'],
@@ -2263,12 +2341,43 @@ if ($replyText === '') {
                 $replyText = $aiRes['text'];
                 $mode = $prov;
                 $reason = $prov . ':' . $modelCandidate;
+                if ($prov === 'groq') {
+                    $_SESSION['groq_active_model'] = $modelCandidate;
+                }
                 break;
             }
             $lastSt = (int) ($aiRes['status'] ?? 0);
             $lastErrCode = (string) ($aiRes['errCode'] ?? '');
             if (in_array($lastSt, [401, 403], true)) {
                 break;
+            }
+        }
+
+        // Self-healing Groq live model discovery if hardcoded models ever return 404 model_not_found
+        if ($replyText === '' && $prov === 'groq' && $lastSt === 404) {
+            $discovered = discover_groq_chat_models($cfg['key']);
+            foreach ($discovered as $discModel) {
+                if (isset($triedModels[$discModel])) {
+                    continue;
+                }
+                $aiRes = call_openai_compat_chat(
+                    $cfg['url'],
+                    $cfg['key'],
+                    $discModel,
+                    $plainSystemInstruction,
+                    $history,
+                    $message,
+                    $cfg['headers']
+                );
+                if ($aiRes['ok']) {
+                    $replyText = $aiRes['text'];
+                    $mode = 'groq';
+                    $reason = 'groq:' . $discModel;
+                    $_SESSION['groq_active_model'] = $discModel;
+                    break;
+                }
+                $lastSt = (int) ($aiRes['status'] ?? 0);
+                $lastErrCode = (string) ($aiRes['errCode'] ?? '');
             }
         }
 
