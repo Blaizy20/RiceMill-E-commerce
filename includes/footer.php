@@ -383,6 +383,20 @@ $clientBootstrap = array_merge([
           </div>
         </div>
         <div class="chat-header-actions">
+          <button
+            type="button"
+            id="mill-chat-voice-toggle"
+            class="chat-icon-btn chat-voice-toggle"
+            aria-pressed="false"
+            aria-label="Auto-read Butil replies aloud"
+            onclick="toggleChatAutoVoice()">
+            <svg class="chat-voice-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            </svg>
+            <span class="chat-voice-label">Voice</span>
+          </button>
           <button type="button" class="chat-icon-btn" onclick="resetChatConversation()" aria-label="Clear conversation">Clear</button>
           <button type="button" class="chat-icon-btn" onclick="toggleChatWidget(false)" aria-label="Close Butil chat">Close</button>
         </div>
@@ -396,13 +410,22 @@ $clientBootstrap = array_merge([
             </svg>
           </span>
           <div class="chat-bubble chat-bubble-bot">
-            <p>Hi! I'm Butil. Ask me about rice prices, water ratios, or dish ideas.</p>
+            <p>Hi! I'm Butil. Ask me which rice fits any dish, cooking tips, videos, or sack prices.</p>
+            <div class="chat-msg-tools">
+              <button type="button" class="chat-tts-btn" aria-pressed="false" aria-label="Listen to Butil's greeting" onclick="speakStaticGreeting(this)">
+                <svg class="chat-tts-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                </svg>
+                <span class="chat-tts-label">Listen</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       <div id="mill-chat-chips" class="chat-quick-chips" aria-label="Suggested questions">
-        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What dishes can I cook with Sinandomeng besides sinangag?')">Sinandomeng dishes</button>
+        <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Which rice fits for Yang Chow fried rice?')">Yang Chow rice</button>
         <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('What are your 25 kg and 50 kg sack prices?')">25 kg &amp; 50 kg prices</button>
         <button type="button" class="chat-chip-btn" onclick="askQuickPrompt('Water ratio for 3 cups of Jasmine Denorado')">Ratio for 3 cups</button>
       </div>
