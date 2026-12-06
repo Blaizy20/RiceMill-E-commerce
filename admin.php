@@ -31,7 +31,6 @@ foreach ($PRODUCTS as $p) {
 $totalRev = max(0, (int) $metrics['totalRevenue']);
 $collectedRev = max(0, (int) $metrics['collectedRevenue']);
 $collectionPct = $totalRev > 0 ? (int) round(($collectedRev / $totalRev) * 100) : 0;
-$avgOrderVal = ((int) $metrics['totalOrders']) > 0 ? (int) round($totalRev / (int) $metrics['totalOrders']) : 0;
 
 $activePage = 'admin';
 $pageTitle = 'Mill & Media Admin';
@@ -51,12 +50,10 @@ require_once __DIR__ . '/includes/header.php';
 ?>
 
 <div class="admin-workspace">
-  <!-- LEFT VERTICAL NAVIGATION SIDEBAR -->
+  <!-- CALM LEFT VERTICAL SIDEBAR -->
   <aside class="admin-sidebar" aria-label="Mill administration navigation">
     <div class="admin-sidebar-brand">
-      <span class="admin-sidebar-eyebrow">Admin Workspace</span>
-      <strong class="admin-sidebar-title">Mill &amp; Media Control</strong>
-      <span class="admin-sidebar-loc">San Juan, Balagtas, Bulacan</span>
+      <strong class="admin-sidebar-title">Admin Portal</strong>
     </div>
 
     <div class="admin-nav-rail" role="tablist" aria-label="Admin modules" aria-orientation="vertical" id="admin-tablist">
@@ -94,7 +91,7 @@ require_once __DIR__ . '/includes/header.php';
           </svg>
         </span>
         <span class="admin-nav-label">Inventory</span>
-        <span class="admin-nav-badge<?= $metrics['lowStockCount'] > 0 ? ' is-warn' : '' ?> tabular-nums" id="admin-low-count"><?= (int) $metrics['lowStockCount'] ?> low</span>
+        <span class="admin-nav-count<?= $metrics['lowStockCount'] > 0 ? ' is-warn' : '' ?> tabular-nums" id="admin-low-count"><?= (int) $metrics['lowStockCount'] ?> low</span>
       </button>
 
       <button
@@ -114,7 +111,7 @@ require_once __DIR__ . '/includes/header.php';
           </svg>
         </span>
         <span class="admin-nav-label">Orders</span>
-        <span class="admin-nav-badge tabular-nums" id="admin-order-count"><?= count($store['orders']) ?></span>
+        <span class="admin-nav-count tabular-nums" id="admin-order-count"><?= count($store['orders']) ?></span>
       </button>
 
       <button
@@ -132,7 +129,7 @@ require_once __DIR__ . '/includes/header.php';
           </svg>
         </span>
         <span class="admin-nav-label">Products</span>
-        <span class="admin-nav-badge tabular-nums"><?= count($productRows) ?></span>
+        <span class="admin-nav-count tabular-nums"><?= count($productRows) ?></span>
       </button>
 
       <button
@@ -151,163 +148,98 @@ require_once __DIR__ . '/includes/header.php';
           </svg>
         </span>
         <span class="admin-nav-label">Media Library</span>
-        <span class="admin-nav-badge tabular-nums" id="admin-media-live-count"><?= $loadedMediaCount ?>/<?= $totalMediaSlots ?></span>
-      </button>
-    </div>
-
-    <!-- SIDEBAR LIVE LOW-STOCK WATCH (Always visible without taking main canvas height) -->
-    <div id="admin-low-stock-alert" class="sidebar-alert-card<?= $metrics['lowStockCount'] === 0 ? ' is-healthy' : '' ?>">
-      <div class="sidebar-alert-head">
-        <span class="sidebar-alert-dot" aria-hidden="true"></span>
-        <strong id="sidebar-alert-heading"><?= $metrics['lowStockCount'] > 0 ? 'Low-Stock Watch' : 'Inventory Healthy' ?></strong>
-      </div>
-      <p class="sidebar-alert-copy" id="admin-low-stock-summary">
-        <?php
-          if ($metrics['lowStockCount'] > 0) {
-              $lowNames = array_map(
-                  static fn(array $r): string => $r['name'] . ' (' . (int) $r['stock'] . ' left)',
-                  $metrics['lowStockItems']
-              );
-              echo h(implode(' · ', $lowNames));
-          } else {
-              echo 'All 6 varieties are stocked above the 20-sack threshold.';
-          }
-        ?>
-      </p>
-      <button type="button" class="sidebar-alert-btn" onclick="playClick(); switchAdminTab('inventory')">
-        <?= $metrics['lowStockCount'] > 0 ? 'Restock Inventory &rarr;' : 'Inspect Stock &rarr;' ?>
+        <span class="admin-nav-count tabular-nums" id="admin-media-live-count"><?= $loadedMediaCount ?>/<?= $totalMediaSlots ?></span>
       </button>
     </div>
 
     <div class="admin-sidebar-foot">
-      <a href="shop.php" class="sidebar-back-link">&larr; View Storefront</a>
-      <span class="sidebar-sync-pill"><span class="sync-live-dot" aria-hidden="true"></span>JSON Live</span>
+      <a href="shop.php" class="sidebar-back-link">&larr; Back to Shop</a>
     </div>
   </aside>
 
-  <!-- RIGHT MAIN CONTENT CANVAS -->
+  <!-- MAIN CONTENT WORKSPACE -->
   <div class="admin-main-canvas">
     <header class="admin-topbar">
-      <div class="admin-topbar-title-group">
-        <h1 class="admin-view-title" id="admin-active-title">Sales Dashboard</h1>
-        <p class="admin-view-sub" id="admin-active-sub">Live sales performance, cash collection progress, and recent customer orders.</p>
-      </div>
-      <div class="admin-topbar-actions">
-        <button type="button" class="btn-pill admin-quick-btn" id="admin-topbar-cta" onclick="playClick(); switchAdminTab('orders')">
-          All Transactions &rarr;
-        </button>
-      </div>
+      <h1 class="admin-view-title" id="admin-active-title">Sales Dashboard</h1>
     </header>
 
-    <!-- TAB 1: ONE-SCREEN EXECUTIVE SALES DASHBOARD -->
+    <!-- TAB 1: SPACIOUS, SCANNABLE ONE-SCREEN SALES DASHBOARD -->
     <div id="admin-panel-dashboard" class="admin-dash-layout" role="tabpanel" aria-labelledby="admin-tab-dash">
-      <!-- BAND 1: HIERARCHICAL KPI STRIP -->
-      <div class="admin-kpi-grid" aria-label="Key mill performance statistics">
-        <!-- HERO PRIMARY METRIC: REVENUE & CASH COLLECTION -->
+      <!-- BAND 1: CLEAN 4-METRIC HIERARCHY -->
+      <div class="admin-kpi-grid" aria-label="Key mill statistics">
         <article class="admin-kpi-card kpi-card-hero">
-          <div class="kpi-head-row">
-            <span class="admin-kpi-label">Total Sales Revenue</span>
-            <span class="kpi-hero-badge tabular-nums" id="kpi-collection-pct"><?= $collectionPct ?>% paid</span>
-          </div>
+          <span class="admin-kpi-label">Total Revenue</span>
           <strong class="admin-kpi-val tabular-nums" id="kpi-total-revenue"><?= h(format_peso($totalRev)) ?></strong>
           <div class="kpi-progress-track" aria-hidden="true">
             <div class="kpi-progress-fill" id="kpi-collection-bar" style="width: <?= $collectionPct ?>%"></div>
           </div>
           <span class="admin-kpi-sub tabular-nums" id="kpi-revenue-split">
-            <?= h(format_peso($collectedRev)) ?> collected &middot; <?= h(format_peso((int) $metrics['pendingRevenue'])) ?> pending COD/pickup
+            <?= h(format_peso($collectedRev)) ?> paid &middot; <?= h(format_peso((int) $metrics['pendingRevenue'])) ?> pending
           </span>
         </article>
 
-        <!-- SECONDARY METRIC: ORDERS & AVERAGE TICKET -->
-        <article class="card admin-kpi-card kpi-card-accent-green">
-          <div class="kpi-head-row">
-            <span class="admin-kpi-label">Transactions</span>
-            <span class="kpi-chip tabular-nums" id="kpi-avg-order">Avg <?= h(format_peso($avgOrderVal)) ?></span>
-          </div>
+        <article class="card admin-kpi-card">
+          <span class="admin-kpi-label">Orders</span>
           <strong class="admin-kpi-val tabular-nums" id="kpi-total-orders"><?= (int) $metrics['totalOrders'] ?></strong>
-          <div class="kpi-inline-pills tabular-nums" id="kpi-orders-split">
-            <span class="kpi-dot-stat stat-good"><?= (int) $metrics['deliveredOrders'] ?> delivered</span>
-            <span class="kpi-dot-stat stat-active"><?= (int) $metrics['activeOrders'] ?> in progress</span>
-          </div>
+          <span class="admin-kpi-sub tabular-nums" id="kpi-orders-split">
+            <?= (int) $metrics['deliveredOrders'] ?> delivered &middot; <?= (int) $metrics['activeOrders'] ?> in progress
+          </span>
         </article>
 
-        <!-- SECONDARY METRIC: VOLUME MILLED & SOLD -->
-        <article class="card admin-kpi-card kpi-card-accent-gold">
-          <div class="kpi-head-row">
-            <span class="admin-kpi-label">Volume Sold</span>
-            <span class="kpi-chip kpi-chip-gold tabular-nums" id="kpi-total-kg"><?= number_format((int) $metrics['totalKgSold']) ?> kg</span>
-          </div>
+        <article class="card admin-kpi-card">
+          <span class="admin-kpi-label">Volume Sold</span>
           <strong class="admin-kpi-val tabular-nums" id="kpi-total-sacks"><?= (int) $metrics['totalSacksSold'] ?> sacks</strong>
           <span class="admin-kpi-sub tabular-nums" id="kpi-sack-split-sub">
-            <?= (int) ($metrics['bySackSize']['25']['sacks'] ?? 0) ?>&times; 25 kg &middot; <?= (int) ($metrics['bySackSize']['50']['sacks'] ?? 0) ?>&times; 50 kg cavans
+            <?= number_format((int) $metrics['totalKgSold']) ?> kg &middot; <?= (int) ($metrics['bySackSize']['25']['sacks'] ?? 0) ?>&times;25 kg, <?= (int) ($metrics['bySackSize']['50']['sacks'] ?? 0) ?>&times;50 kg
           </span>
         </article>
 
-        <!-- ACTIONABLE RISK METRIC: STOCK ALERTS -->
         <button type="button" class="card admin-kpi-card kpi-card-alert<?= $metrics['lowStockCount'] > 0 ? ' has-alert' : '' ?>" id="kpi-alert-card" onclick="playClick(); switchAdminTab('inventory')">
-          <div class="kpi-head-row">
-            <span class="admin-kpi-label">Stock Alerts</span>
-            <span class="kpi-chip <?= $metrics['lowStockCount'] > 0 ? 'kpi-chip-warn' : 'kpi-chip-good' ?>" id="kpi-alert-pill">
-              <?= $metrics['lowStockCount'] > 0 ? 'Restock &rarr;' : 'Healthy' ?>
-            </span>
-          </div>
-          <strong class="admin-kpi-val tabular-nums<?= $metrics['lowStockCount'] > 0 ? ' kpi-warn' : '' ?>" id="kpi-low-stock"><?= (int) $metrics['lowStockCount'] ?> low</strong>
-          <span class="admin-kpi-sub tabular-nums" id="kpi-out-stock">
-            <?= (int) $metrics['outOfStockCount'] ?> out of stock (&lt; 20 threshold)
+          <span class="admin-kpi-label">Low Stock</span>
+          <strong class="admin-kpi-val tabular-nums<?= $metrics['lowStockCount'] > 0 ? ' kpi-warn' : '' ?>" id="kpi-low-stock"><?= (int) $metrics['lowStockCount'] ?> <?= ((int) $metrics['lowStockCount']) === 1 ? 'variety' : 'varieties' ?></strong>
+          <span class="admin-kpi-sub" id="kpi-out-stock">
+            <?= $metrics['lowStockCount'] > 0 ? 'Under 20 sacks &middot; Restock &rarr;' : 'All stock healthy &rarr;' ?>
           </span>
         </button>
       </div>
 
-      <!-- BAND 2: ONE-SCREEN BENTO WORKSPACE (RECENT TRANSACTIONS + PIPELINE LEFT | REVENUE LEADERS RIGHT) -->
+      <!-- BAND 2: TWO SPACIOUS SIDE-BY-SIDE CARDS -->
       <div class="admin-bento-grid">
-        <!-- LEFT COLUMN: RECENT TRANSACTIONS + FULFILLMENT PIPELINE & SACK MIX -->
-        <div class="admin-bento-col-left">
-          <section class="card admin-panel-compact admin-tx-card" aria-labelledby="dash-tx-heading">
-            <div class="admin-card-head-compact">
-              <div>
-                <h2 class="admin-card-title" id="dash-tx-heading">Recent Transactions</h2>
-                <p class="text-muted text-xs">Click Pending to settle cash on pickup or COD immediately.</p>
-              </div>
-              <button type="button" class="admin-inline-link" onclick="playClick(); switchAdminTab('orders')">Manage all &rarr;</button>
-            </div>
-            <div class="table-scroll-wrap table-wrap-compact" tabindex="0" role="region" aria-label="Recent transactions summary">
-              <table class="admin-table admin-table-compact">
-                <thead>
-                  <tr>
-                    <th scope="col">Order</th>
-                    <th scope="col">Customer</th>
-                    <th scope="col">Total</th>
-                    <th scope="col">Payment</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody id="admin-recent-tx-tbody"></tbody>
-              </table>
-            </div>
-          </section>
+        <!-- LEFT: RECENT TRANSACTIONS + COMPACT PIPELINE FOOTER -->
+        <section class="card admin-surface-card admin-tx-card" aria-labelledby="dash-tx-heading">
+          <div class="admin-card-head">
+            <h2 class="admin-card-title" id="dash-tx-heading">Recent Transactions</h2>
+            <button type="button" class="admin-inline-link" onclick="playClick(); switchAdminTab('orders')">View all &rarr;</button>
+          </div>
 
-          <figure class="card admin-panel-compact admin-mix-card">
-            <figcaption class="admin-card-head-compact">
-              <div>
-                <h2 class="admin-card-title">Fulfillment Pipeline &amp; Cavan Share</h2>
-                <p class="text-muted text-xs">Order flow stages and 25 kg vs. 50 kg bulk revenue share.</p>
-              </div>
-            </figcaption>
-            <div id="admin-chart-breakdown" class="admin-chart-stage-compact" aria-live="polite"></div>
-          </figure>
-        </div>
+          <div class="table-scroll-wrap table-wrap-clean" tabindex="0" role="region" aria-label="Recent transactions summary">
+            <table class="admin-table admin-table-clean">
+              <thead>
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Payment</th>
+                  <th scope="col">Status</th>
+                </tr>
+              </thead>
+              <tbody id="admin-recent-tx-tbody"></tbody>
+            </table>
+          </div>
 
-        <!-- RIGHT COLUMN: REVENUE BY RICE VARIETY LEADERBOARD -->
-        <figure class="card admin-panel-compact admin-variety-card">
-          <figcaption class="admin-card-head-compact">
-            <div>
-              <h2 class="admin-card-title">Sales Revenue by Variety</h2>
-              <p class="text-muted text-xs">Ranked by peso share with live stock health per grain.</p>
-            </div>
-            <span class="kpi-chip kpi-chip-gold tabular-nums" id="dash-top-variety-badge">Top Earner</span>
+          <div class="admin-card-footer-strip tabular-nums" id="admin-pipeline-strip" aria-live="polite"></div>
+        </section>
+
+        <!-- RIGHT: SALES BY VARIETY + CAVAN SPLIT FOOTER -->
+        <figure class="card admin-surface-card admin-variety-card">
+          <figcaption class="admin-card-head">
+            <h2 class="admin-card-title">Sales by Variety</h2>
+            <span class="admin-head-meta tabular-nums" id="dash-top-variety-meta"></span>
           </figcaption>
+
           <div id="admin-chart-variety" class="admin-chart-stage-variety" aria-live="polite"></div>
-          <div class="admin-insight-strip" id="dash-revenue-insight"></div>
+
+          <div id="admin-cavan-mix" class="admin-cavan-footer" aria-live="polite"></div>
         </figure>
       </div>
     </div>
@@ -316,8 +248,8 @@ require_once __DIR__ . '/includes/header.php';
     <div id="admin-panel-inventory" class="card admin-module-card" role="tabpanel" aria-labelledby="admin-tab-inv" hidden>
       <div class="admin-section-bar">
         <div>
-          <h2 class="section-heading-sm">Grain Inventory &amp; Low-Stock Monitoring</h2>
-          <p class="text-muted text-xs">Varieties under 20 sacks are flagged as Low Stock. Adjustments immediately sync with Shop availability and Checkout stock validation.</p>
+          <h2 class="section-heading-sm">Grain Inventory</h2>
+          <p class="text-muted text-xs">Varieties under 20 sacks are highlighted. Adjustments sync immediately with Shop and Checkout.</p>
         </div>
       </div>
       <div class="table-scroll-wrap" tabindex="0" role="region" aria-label="Grain inventory table">
@@ -339,8 +271,8 @@ require_once __DIR__ . '/includes/header.php';
     <div id="admin-panel-orders" class="card admin-module-card" role="tabpanel" aria-labelledby="admin-tab-ord" hidden>
       <div class="admin-section-bar">
         <div>
-          <h2 class="section-heading-sm">Orders &amp; Transactions Ledger</h2>
-          <p class="text-muted text-xs">Update fulfillment stages and settle Cash on Pickup / COD payments. Marking an order Delivered records payment as Paid.</p>
+          <h2 class="section-heading-sm">All Orders &amp; Transactions</h2>
+          <p class="text-muted text-xs">Settle Cash on Pickup / COD payments and update fulfillment stages.</p>
         </div>
         <search class="admin-orders-filter">
           <label for="admin-order-search" class="visually-hidden">Search orders by reference or customer name</label>
@@ -375,8 +307,8 @@ require_once __DIR__ . '/includes/header.php';
     <div id="admin-panel-products" class="card admin-module-card" role="tabpanel" aria-labelledby="admin-tab-prod" hidden>
       <div class="admin-section-bar">
         <div>
-          <h2 class="section-heading-sm">Product Catalog Management</h2>
-          <p class="text-muted text-xs">Edit per-kilogram pricing, paired dish tags, and water cooking ratios. Saved changes update Shop (25 kg &amp; 50 kg 10%-off cavans), Product pages, Rice Kitchen, and Ask Butil live.</p>
+          <h2 class="section-heading-sm">Product Catalog</h2>
+          <p class="text-muted text-xs">Changes update 25 kg &amp; 50 kg pricing, Rice Kitchen ratios, and Ask Butil immediately.</p>
         </div>
       </div>
       <div id="admin-products-grid" class="admin-products-grid"></div>
@@ -385,7 +317,7 @@ require_once __DIR__ . '/includes/header.php';
     <!-- TAB 5: MEDIA LIBRARY -->
     <div id="admin-panel-media" class="card admin-module-card" role="tabpanel" aria-labelledby="admin-tab-med" hidden data-media="Production Checklist - upload real photos and videos directly into media/">
       <h2 class="section-heading-sm">Upload Real Media to Any Slot</h2>
-      <p class="text-muted text-sm">Upload a JPG, PNG, WEBP, MP4, or WEBM file to replace any media slot across the site (files are saved in <code>media/</code> and auto-detected on every page).</p>
+      <p class="text-muted text-sm">Upload a JPG, PNG, WEBP, MP4, or WEBM file to replace any media slot across the site.</p>
 
       <form id="media-upload-form" class="media-upload-bar" onsubmit="uploadSlotMedia(event)">
         <div>
