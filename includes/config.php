@@ -337,14 +337,44 @@ function resolve_media_files(array $configured): array
 
 $MEDIA_FILES = resolve_media_files($MEDIA_FILES);
 
-// Attach cache-busted media URLs to products and dishes for Shop & Product Detail multimedia
+// Merge any persisted Admin Product Management overrides from data/store.json
+require_once __DIR__ . '/store.php';
+$__STORE_BOOT = load_store();
+$__PROD_OVERRIDES = isset($__STORE_BOOT['productOverrides']) && is_array($__STORE_BOOT['productOverrides'])
+    ? $__STORE_BOOT['productOverrides']
+    : [];
+
 foreach ($PRODUCTS as $idx => $p) {
+    $pid = (string) $p['id'];
+    if (isset($__PROD_OVERRIDES[$pid]) && is_array($__PROD_OVERRIDES[$pid])) {
+        $ov = $__PROD_OVERRIDES[$pid];
+        if (isset($ov['basePricePerKg']) && is_numeric($ov['basePricePerKg'])) {
+            $PRODUCTS[$idx]['basePricePerKg'] = max(20, min(500, (int) $ov['basePricePerKg']));
+        }
+        if (isset($ov['bestFor']) && is_string($ov['bestFor']) && trim($ov['bestFor']) !== '') {
+            $PRODUCTS[$idx]['bestFor'] = trim($ov['bestFor']);
+        }
+        if (isset($ov['description']) && is_string($ov['description']) && trim($ov['description']) !== '') {
+            $PRODUCTS[$idx]['description'] = trim($ov['description']);
+        }
+        if (isset($ov['tip']) && is_string($ov['tip']) && trim($ov['tip']) !== '') {
+            $PRODUCTS[$idx]['tip'] = trim($ov['tip']);
+        }
+        if (isset($RATIOS[$pid])) {
+            if (isset($ov['ratio']) && is_numeric($ov['ratio'])) {
+                $RATIOS[$pid]['ratio'] = round(max(0.8, min(3.0, (float) $ov['ratio'])), 2);
+            }
+            if (isset($ov['cookMinutes']) && is_numeric($ov['cookMinutes'])) {
+                $RATIOS[$pid]['cookMinutes'] = max(10, min(60, (int) $ov['cookMinutes']));
+            }
+        }
+    }
     $PRODUCTS[$idx]['sackPhoto'] = $MEDIA_FILES['sack-' . $p['id']] ?? '';
     $PRODUCTS[$idx]['previewVideo'] = asset_url((string) ($p['previewVideo'] ?? 'media/journey-clips/stage-5.mp4'));
     $PRODUCTS[$idx]['raw_grain_photo'] = asset_url((string) ($p['raw_grain_photo'] ?? 'assets/img/dishes/raw_rice_macro.jpg'));
     $PRODUCTS[$idx]['cooked_grain_photo'] = asset_url((string) ($p['cooked_grain_photo'] ?? 'assets/img/dishes/cooked_rice_macro.jpg'));
 }
-unset($p);
+unset($p, $__STORE_BOOT, $__PROD_OVERRIDES);
 
 $RECIPE_YOUTUBE_MAP = [
     'sinangag' => [
@@ -428,6 +458,29 @@ function h(string $str): string
     return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
 }
 
+function str_len_safe(string $str): int
+{
+    if (function_exists('mb_strlen')) {
+        return mb_strlen($str, 'UTF-8');
+    }
+    $count = @preg_match_all('/./u', $str);
+    return is_int($count) ? $count : strlen($str);
+}
+
+function str_cut_safe(string $str, int $max): string
+{
+    if ($max <= 0) {
+        return '';
+    }
+    if (function_exists('mb_substr')) {
+        return mb_substr($str, 0, $max, 'UTF-8');
+    }
+    if (preg_match('/^(.{0,' . $max . '})/u', $str, $m)) {
+        return $m[1];
+    }
+    return substr($str, 0, $max);
+}
+
 function get_product_by_id(string $id): array
 {
     global $PRODUCTS;
@@ -489,7 +542,9 @@ function get_cart(): array
 function get_cart_summary(): array
 {
     $cart = get_cart();
+    $invMap = get_inventory_map();
     $count = 0;
+    $totalKg = 0;
     $subtotal = 0;
     $enriched = [];
 
@@ -502,8 +557,10 @@ function get_cart_summary(): array
         $qty = max(1, (int) ($item['qty'] ?? 1));
         $unitPrice = compute_sack_price((int) $prod['basePricePerKg'], $sizeKg);
         $lineTotal = $unitPrice * $qty;
+        $availableStock = (int) ($invMap[$prod['id']] ?? 0);
 
         $count += $qty;
+        $totalKg += ($qty * $sizeKg);
         $subtotal += $lineTotal;
         $enriched[] = [
             'index' => $index,
@@ -513,12 +570,14 @@ function get_cart_summary(): array
             'qty' => $qty,
             'unitPrice' => $unitPrice,
             'lineTotal' => $lineTotal,
+            'availableStock' => $availableStock,
         ];
     }
 
     return [
         'items' => $enriched,
         'count' => $count,
+        'totalKg' => $totalKg,
         'subtotal' => $subtotal,
     ];
 }

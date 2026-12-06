@@ -185,6 +185,12 @@
     if (data.cart && typeof global.renderCartDrawer === "function") {
       global.renderCartDrawer(data.cart);
     }
+    if (data.inventory && typeof global.syncStockBadgesOnPage === "function") {
+      global.syncStockBadgesOnPage(data.inventory);
+    }
+    if ("customer" in data && typeof global.syncHeaderAccountUI === "function") {
+      global.syncHeaderAccountUI(data.customer);
+    }
 
     const pages = global.RICEMILL_PAGES || {};
     if (pages[pageName] && typeof pages[pageName].mount === "function") {
@@ -198,6 +204,8 @@
   function unmountCurrentPage() {
     if (typeof global.closeKitchenClipModal === "function") global.closeKitchenClipModal();
     if (typeof global.closeMillerModal === "function") global.closeMillerModal();
+    if (typeof global.closeCheckoutModal === "function") global.closeCheckoutModal();
+    if (typeof global.closeAccountModal === "function") global.closeAccountModal();
     if (typeof global.toggleCartDrawer === "function") global.toggleCartDrawer(false);
     if (typeof global.cancelSpeech === "function") global.cancelSpeech();
 

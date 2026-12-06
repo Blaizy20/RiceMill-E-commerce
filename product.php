@@ -18,6 +18,10 @@ $sizes = ALLOWED_SACK_SIZES;
 $defaultSize = DEFAULT_SACK_SIZE;
 $defaultPrice = compute_sack_price((int) $product['basePricePerKg'], $defaultSize);
 $defaultPerKg = format_per_kg_rate((int) $product['basePricePerKg'], $defaultSize);
+$inventoryMap = get_inventory_map();
+$prodStock = (int) ($inventoryMap[$product['id']] ?? 0);
+$prodStockMeta = get_stock_meta($prodStock);
+$prodIsOut = $prodStockMeta['state'] === 'out';
 
 $sackPhotoUrl = (string) ($product['sackPhoto'] ?? '');
 $previewVideoUrl = (string) ($product['previewVideo'] ?? '');
@@ -117,7 +121,13 @@ require_once __DIR__ . '/includes/header.php';
       <div class="prod-buy-panel">
         <div class="prod-title-group">
           <h1 class="prod-hero-title" id="prod-title" tabindex="-1"><?= h($product['name']) ?></h1>
-          <span class="tag prod-bestfor-pill" id="prod-bestfor-tag">Best for: <?= h($product['bestFor']) ?></span>
+          <div class="prod-badge-row">
+            <span class="tag prod-bestfor-pill" id="prod-bestfor-tag">Best for: <?= h($product['bestFor']) ?></span>
+            <span class="stock-pill stock-pill-<?= h($prodStockMeta['state']) ?> tabular-nums" id="prod-stock-badge">
+              <span class="stock-dot" aria-hidden="true"></span>
+              <?= h($prodStockMeta['label']) ?>
+            </span>
+          </div>
         </div>
 
         <p id="prod-desc" class="prod-hero-desc"><?= h($product['description']) ?></p>
@@ -147,8 +157,13 @@ require_once __DIR__ . '/includes/header.php';
         </div>
 
         <div class="prod-hero-actions">
-          <button type="button" class="btn-primary btn-pill prod-add-cart-btn" id="prod-add-cart-btn" onclick="addCurrentProductToCart(this)">
-            Add to Cart
+          <button
+            type="button"
+            class="btn-primary btn-pill prod-add-cart-btn"
+            id="prod-add-cart-btn"
+            onclick="addCurrentProductToCart(this)"
+            <?= $prodIsOut ? 'disabled' : '' ?>>
+            <?= $prodIsOut ? 'Out of Stock' : 'Add to Cart' ?>
           </button>
           <a href="#cooking-media-guide" class="prod-jump-link" onclick="scrollToCookingGuide(event)">
             Jump to Cooking &amp; Media Guide <span aria-hidden="true">&darr;</span>

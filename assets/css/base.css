@@ -277,7 +277,7 @@ html.vt-filter-active {
   }
 }
 
-.glide-track.glide-ready > button:not(.btn-primary),
+.glide-track.glide-ready > button:not(.btn-primary):not(.nav-account-pill),
 .glide-track.glide-ready > a {
   background: transparent;
 }
@@ -781,6 +781,51 @@ body.show-media-notes [data-media]::before {
   color: #173C2F;
 }
 
+.site-header-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.nav-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 40px;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-gray);
+  background: var(--bg-card);
+  color: var(--text-dark);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.nav-account-pill:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.nav-account-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #B8B0A0;
+  flex-shrink: 0;
+}
+
+.nav-account-dot.is-signed-in {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.nav-account-mobile {
+  display: none;
+}
+
 .nav-cart-pill {
   border-radius: 999px;
   padding: 0.52rem 1.2rem;
@@ -893,6 +938,7 @@ body.show-media-notes [data-media]::before {
 .tag {
   display: inline-flex;
   align-items: center;
+  gap: 0.3rem;
   font-size: 0.78rem;
   padding: 0.28rem 0.72rem;
   background: var(--accent-soft);
@@ -1519,6 +1565,21 @@ body.show-media-notes [data-media]::before {
 
   .brand-title {
     font-size: 1.08rem;
+  }
+
+  .site-header-brand-row {
+    width: 100%;
+  }
+
+  .nav-account-desktop {
+    display: none;
+  }
+
+  .nav-account-mobile {
+    display: inline-flex;
+    min-height: 36px;
+    padding: 0.32rem 0.75rem;
+    font-size: 0.8rem;
   }
 
   .nav-links {

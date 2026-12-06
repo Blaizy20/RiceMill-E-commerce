@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 $cartSummary = $cartSummary ?? get_cart_summary();
 $extraClientData = $extraClientData ?? [];
+$storeForBoot = load_store();
+$inventoryMap = get_inventory_map($storeForBoot);
+$currentCustomer = $currentCustomer ?? get_current_customer($storeForBoot);
 
 $clientBootstrap = array_merge([
     'siteName' => SITE_NAME,
@@ -16,9 +19,11 @@ $clientBootstrap = array_merge([
     'dishes' => $DISHES,
     'stages' => $STAGES,
     'cart' => $cartSummary,
+    'inventory' => $inventoryMap,
+    'customer' => $currentCustomer,
 ], $extraClientData);
 ?>
-    <script id="ricemill-page-data" type="application/json"><?= json_encode($clientBootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
+    <script id="ricemill-page-data" type="application/json"><?= json_encode($clientBootstrap, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?></script>
   </main>
 
   <!-- SLIDE-OUT CART DRAWER (Desktop side drawer -> Mobile compact floating bottom sheet) -->
@@ -39,9 +44,258 @@ $clientBootstrap = array_merge([
         <span>Subtotal</span>
         <span id="cart-subtotal-display"><?= h(format_peso((int) $cartSummary['subtotal'])) ?></span>
       </div>
-      <button type="button" class="btn-primary btn-pill btn-full" id="place-order-btn" onclick="placeOrder()" <?= $cartSummary['count'] === 0 ? 'disabled' : '' ?>>Place Order</button>
+      <p class="cart-payment-hint">Cash on Pickup or Cash on Delivery (COD) &middot; No online payment required</p>
+      <button type="button" class="btn-primary btn-pill btn-full" id="place-order-btn" onclick="openCheckoutModal()" <?= $cartSummary['count'] === 0 ? 'disabled' : '' ?>>Proceed to Checkout</button>
     </div>
   </aside>
+
+  <!-- MODAL: CHECKOUT & TRANSACTION (Flowchart Fig. 1: Auth Gate -> Stock Check -> COD / Pickup Order) -->
+  <dialog class="modal-dialog checkout-dialog" id="checkout-modal" closedby="any" aria-labelledby="checkout-modal-title">
+    <div class="modal-card checkout-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="checkout-modal-title" class="section-heading-md">Checkout &amp; Order Details</h2>
+          <p class="text-muted text-xs" id="checkout-step-subtitle">Pay in cash upon mill pickup or Bulacan delivery.</p>
+        </div>
+        <button type="button" id="checkout-modal-close-btn" onclick="playClick(); closeCheckoutModal()" aria-label="Close checkout dialog">Close</button>
+      </div>
+
+      <!-- STEP 1: SIGN IN OR REGISTER GATE (When not logged in) -->
+      <div id="checkout-auth-step" hidden>
+        <div class="checkout-auth-intro">
+          <p class="text-sm">Sign in or create a free customer account to save your delivery details and track every sack order.</p>
+        </div>
+
+        <div class="segmented-toggle auth-mode-toggle" id="checkout-auth-tabs" role="tablist" aria-label="Customer sign in or registration">
+          <button type="button" role="tab" id="checkout-tab-login" class="segmented-btn btn-active" aria-selected="true" onclick="playClick(); setCheckoutAuthMode('login')">Sign In</button>
+          <button type="button" role="tab" id="checkout-tab-register" class="segmented-btn" aria-selected="false" onclick="playClick(); setCheckoutAuthMode('register')">Register</button>
+        </div>
+
+        <div id="checkout-auth-alert" class="form-alert form-alert-error" role="alert" hidden></div>
+
+        <form id="checkout-login-form" class="mill-form" novalidate onsubmit="submitCustomerLogin(event, 'checkout')">
+          <div class="form-field">
+            <label for="co-login-email">Email address <span class="req-mark" aria-hidden="true">*</span></label>
+            <input type="email" id="co-login-email" name="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required data-error="co-login-email-err">
+            <div id="co-login-email-err" class="field-error-msg">Enter a valid email address (e.g., juan@example.com).</div>
+          </div>
+          <div class="form-field">
+            <label for="co-login-password">Password <span class="req-mark" aria-hidden="true">*</span></label>
+            <div class="password-input-wrap">
+              <input type="password" id="co-login-password" name="password" autocomplete="current-password" minlength="6" enterkeyhint="done" required data-error="co-login-pass-err">
+              <button type="button" class="password-toggle-btn" aria-pressed="false" aria-label="Show password" onclick="togglePasswordMask('co-login-password', this)">Show</button>
+            </div>
+            <div id="co-login-pass-err" class="field-error-msg">Enter your password (at least 6 characters).</div>
+          </div>
+          <div class="auth-form-actions">
+            <button type="submit" class="btn-primary btn-pill btn-full" id="co-login-submit">Sign In &amp; Continue</button>
+            <button type="button" class="auth-demo-btn" onclick="playClick(); fillDemoCredentials('co-login')">Fill Demo Account (juan@example.com)</button>
+          </div>
+        </form>
+
+        <form id="checkout-register-form" class="mill-form" novalidate hidden onsubmit="submitCustomerRegister(event, 'checkout')">
+          <div class="form-field">
+            <label for="co-reg-name">Full name <span class="req-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="co-reg-name" name="name" autocomplete="name" enterkeyhint="next" minlength="2" maxlength="100" required data-error="co-reg-name-err">
+            <div id="co-reg-name-err" class="field-error-msg">Enter your full name (at least 2 characters).</div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="co-reg-email">Email address <span class="req-mark" aria-hidden="true">*</span></label>
+              <input type="email" id="co-reg-email" name="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required data-error="co-reg-email-err">
+              <div id="co-reg-email-err" class="field-error-msg">Enter a valid email address.</div>
+            </div>
+            <div class="form-field">
+              <label for="co-reg-phone">Mobile number <span class="req-mark" aria-hidden="true">*</span></label>
+              <input type="tel" id="co-reg-phone" name="phone" autocomplete="tel" inputmode="tel" enterkeyhint="next" minlength="7" maxlength="32" placeholder="0917 000 0000" required data-error="co-reg-phone-err">
+              <div id="co-reg-phone-err" class="field-error-msg">Enter a valid Philippine mobile or phone number.</div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="co-reg-password">Create password <span class="req-mark" aria-hidden="true">*</span></label>
+            <span class="field-hint" id="co-reg-pass-hint">At least 6 characters.</span>
+            <div class="password-input-wrap">
+              <input type="password" id="co-reg-password" name="password" autocomplete="new-password" minlength="6" enterkeyhint="done" required aria-describedby="co-reg-pass-hint" data-error="co-reg-pass-err">
+              <button type="button" class="password-toggle-btn" aria-pressed="false" aria-label="Show password" onclick="togglePasswordMask('co-reg-password', this)">Show</button>
+            </div>
+            <div id="co-reg-pass-err" class="field-error-msg">Password must be at least 6 characters.</div>
+          </div>
+          <button type="submit" class="btn-primary btn-pill btn-full" id="co-reg-submit">Create Account &amp; Continue</button>
+        </form>
+
+        <div class="checkout-guest-divider">
+          <button type="button" class="text-action-btn" onclick="playClick(); continueCheckoutAsGuest()">Continue as guest without signing in &rarr;</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: ORDER & TRANSACTION DETAILS -->
+      <div id="checkout-order-step" hidden>
+        <div id="checkout-signed-banner" class="checkout-signed-banner" hidden>
+          <span id="checkout-signed-label">Signed in as Customer</span>
+          <button type="button" class="text-action-btn" onclick="playClick(); logoutCustomer('checkout')">Switch account</button>
+        </div>
+
+        <div id="checkout-stock-alert" class="form-alert form-alert-error" role="alert" hidden></div>
+
+        <div class="checkout-summary-box" id="checkout-summary-box"></div>
+
+        <form id="checkout-transaction-form" class="mill-form" novalidate onsubmit="submitCheckoutOrder(event)">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="co-customer-name">Full name <span class="req-mark" aria-hidden="true">*</span></label>
+              <input type="text" id="co-customer-name" name="customerName" autocomplete="name" enterkeyhint="next" minlength="2" maxlength="100" required data-error="co-name-err">
+              <div id="co-name-err" class="field-error-msg">Enter the recipient's full name.</div>
+            </div>
+            <div class="form-field">
+              <label for="co-customer-phone">Contact number <span class="req-mark" aria-hidden="true">*</span></label>
+              <input type="tel" id="co-customer-phone" name="customerPhone" autocomplete="tel" inputmode="tel" enterkeyhint="next" minlength="7" maxlength="32" placeholder="0917 000 0000" required data-error="co-phone-err">
+              <div id="co-phone-err" class="field-error-msg">Enter a valid contact number for mill confirmation.</div>
+            </div>
+          </div>
+
+          <fieldset class="fulfillment-fieldset">
+            <legend class="control-label">Fulfillment &amp; Payment Method</legend>
+            <div class="fulfillment-radio-grid">
+              <label class="fulfillment-option-card" for="co-fulfill-pickup">
+                <input type="radio" id="co-fulfill-pickup" name="fulfillmentMethod" value="Cash on Pickup" checked onchange="syncCheckoutFulfillmentUI()">
+                <span class="fulfillment-option-body">
+                  <strong>Cash on Pickup</strong>
+                  <span>Pick up &amp; pay at Jhosz Rice Mill, San Juan, Balagtas, Bulacan</span>
+                </span>
+              </label>
+              <label class="fulfillment-option-card" for="co-fulfill-cod">
+                <input type="radio" id="co-fulfill-cod" name="fulfillmentMethod" value="Cash on Delivery" onchange="syncCheckoutFulfillmentUI()">
+                <span class="fulfillment-option-body">
+                  <strong>Cash on Delivery (COD)</strong>
+                  <span>Pay in cash when sacks arrive at your doorstep</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="form-field" id="co-address-field" hidden>
+            <label for="co-delivery-address">Delivery address <span class="req-mark" aria-hidden="true">*</span></label>
+            <span class="field-hint" id="co-address-hint">House/Lot, Street, Barangay, Municipality/City (Bulacan area)</span>
+            <textarea id="co-delivery-address" name="deliveryAddress" rows="2" autocomplete="street-address" maxlength="300" aria-describedby="co-address-hint" data-error="co-addr-err"></textarea>
+            <div id="co-addr-err" class="field-error-msg">Enter a complete delivery address for Cash on Delivery.</div>
+          </div>
+
+          <div class="form-field">
+            <label for="co-order-notes">Order notes (optional)</label>
+            <input type="text" id="co-order-notes" name="notes" maxlength="240" enterkeyhint="done" placeholder="Preferred pickup time, landmark, or loading note">
+          </div>
+
+          <p class="checkout-delimitation-note">
+            <strong>Payment Policy:</strong> Online payment is not required. Settle your total in cash on pickup or upon delivery.
+          </p>
+
+          <div class="checkout-submit-row">
+            <button type="button" class="btn-pill" onclick="playClick(); closeCheckoutModal(); toggleCartDrawer(true)">Edit Cart</button>
+            <button type="submit" class="btn-primary btn-pill" id="co-confirm-order-btn">Confirm Order</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL: CUSTOMER ACCOUNT & ORDER TRACKER -->
+  <dialog class="modal-dialog account-dialog" id="account-modal" closedby="any" aria-labelledby="account-modal-title">
+    <div class="modal-card checkout-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="account-modal-title" class="section-heading-md">Customer Account &amp; Order Tracker</h2>
+          <p class="text-muted text-xs">Sign in to view past transactions or look up any order reference.</p>
+        </div>
+        <button type="button" id="account-modal-close-btn" onclick="playClick(); closeAccountModal()" aria-label="Close account dialog">Close</button>
+      </div>
+
+      <!-- Quick Order Reference Lookup (Always available) -->
+      <search class="order-lookup-bar">
+        <form id="account-order-lookup-form" class="order-lookup-form" onsubmit="lookupOrderReference(event, 'account-lookup-input', 'account-lookup-feedback')">
+          <label for="account-lookup-input" class="control-label">Track an Order by Reference ID</label>
+          <div class="order-lookup-row">
+            <input type="search" id="account-lookup-input" name="orderId" placeholder="e.g. ORD-39104" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search" required>
+            <button type="submit" class="btn-primary btn-pill">Track Order</button>
+          </div>
+          <p id="account-lookup-feedback" class="field-error-msg" role="status" aria-live="polite"></p>
+        </form>
+      </search>
+
+      <!-- Signed-In Customer View -->
+      <div id="account-signed-in-view" hidden>
+        <div class="account-profile-strip">
+          <div>
+            <strong id="account-profile-name">Customer Name</strong>
+            <p class="text-muted text-xs" id="account-profile-meta">email@example.com</p>
+          </div>
+          <button type="button" class="btn-pill" onclick="playClick(); logoutCustomer('account')">Sign Out</button>
+        </div>
+
+        <h3 class="section-heading-sm">My Recent Transactions</h3>
+        <div id="account-orders-list" class="account-orders-list"></div>
+      </div>
+
+      <!-- Signed-Out Auth View -->
+      <div id="account-signed-out-view" hidden>
+        <div class="segmented-toggle auth-mode-toggle" id="account-auth-tabs" role="tablist" aria-label="Account sign in or registration">
+          <button type="button" role="tab" id="account-tab-login" class="segmented-btn btn-active" aria-selected="true" onclick="playClick(); setAccountAuthMode('login')">Sign In</button>
+          <button type="button" role="tab" id="account-tab-register" class="segmented-btn" aria-selected="false" onclick="playClick(); setAccountAuthMode('register')">Register</button>
+        </div>
+
+        <div id="account-auth-alert" class="form-alert form-alert-error" role="alert" hidden></div>
+
+        <form id="account-login-form" class="mill-form" novalidate onsubmit="submitCustomerLogin(event, 'account')">
+          <div class="form-field">
+            <label for="acc-login-email">Email address <span class="req-mark" aria-hidden="true">*</span></label>
+            <input type="email" id="acc-login-email" name="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required data-error="acc-login-email-err">
+            <div id="acc-login-email-err" class="field-error-msg">Enter a valid email address.</div>
+          </div>
+          <div class="form-field">
+            <label for="acc-login-password">Password <span class="req-mark" aria-hidden="true">*</span></label>
+            <div class="password-input-wrap">
+              <input type="password" id="acc-login-password" name="password" autocomplete="current-password" minlength="6" enterkeyhint="done" required data-error="acc-login-pass-err">
+              <button type="button" class="password-toggle-btn" aria-pressed="false" aria-label="Show password" onclick="togglePasswordMask('acc-login-password', this)">Show</button>
+            </div>
+            <div id="acc-login-pass-err" class="field-error-msg">Enter your password.</div>
+          </div>
+          <div class="auth-form-actions">
+            <button type="submit" class="btn-primary btn-pill btn-full">Sign In</button>
+            <button type="button" class="auth-demo-btn" onclick="playClick(); fillDemoCredentials('acc-login')">Fill Demo Account (juan@example.com)</button>
+          </div>
+        </form>
+
+        <form id="account-register-form" class="mill-form" novalidate hidden onsubmit="submitCustomerRegister(event, 'account')">
+          <div class="form-field">
+            <label for="acc-reg-name">Full name <span class="req-mark" aria-hidden="true">*</span></label>
+            <input type="text" id="acc-reg-name" name="name" autocomplete="name" enterkeyhint="next" minlength="2" maxlength="100" required data-error="acc-reg-name-err">
+            <div id="acc-reg-name-err" class="field-error-msg">Enter your full name.</div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="acc-reg-email">Email address <span class="req-mark" aria-hidden="true">*</span></label>
+              <input type="email" id="acc-reg-email" name="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required data-error="acc-reg-email-err">
+              <div id="acc-reg-email-err" class="field-error-msg">Enter a valid email address.</div>
+            </div>
+            <div class="form-field">
+              <label for="acc-reg-phone">Mobile number <span class="req-mark" aria-hidden="true">*</span></label>
+              <input type="tel" id="acc-reg-phone" name="phone" autocomplete="tel" inputmode="tel" enterkeyhint="next" minlength="7" maxlength="32" placeholder="0917 000 0000" required data-error="acc-reg-phone-err">
+              <div id="acc-reg-phone-err" class="field-error-msg">Enter a valid mobile number.</div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="acc-reg-password">Create password <span class="req-mark" aria-hidden="true">*</span></label>
+            <span class="field-hint" id="acc-reg-pass-hint">At least 6 characters.</span>
+            <div class="password-input-wrap">
+              <input type="password" id="acc-reg-password" name="password" autocomplete="new-password" minlength="6" enterkeyhint="done" required aria-describedby="acc-reg-pass-hint" data-error="acc-reg-pass-err">
+              <button type="button" class="password-toggle-btn" aria-pressed="false" aria-label="Show password" onclick="togglePasswordMask('acc-reg-password', this)">Show</button>
+            </div>
+            <div id="acc-reg-pass-err" class="field-error-msg">Password must be at least 6 characters.</div>
+          </div>
+          <button type="submit" class="btn-primary btn-pill btn-full">Create Account</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
 
   <!-- MODAL: KITCHEN COOK CLIP (Native <dialog> with light dismiss) -->
   <dialog class="modal-dialog" id="kitchen-clip-modal" closedby="any" aria-labelledby="kitchen-modal-title">
@@ -177,6 +431,7 @@ $clientBootstrap = array_merge([
         <a href="index.php" data-nav-page="home" class="footer-nav-link<?= ($activePage ?? '') === 'home' ? ' active' : '' ?>">Home</a>
         <a href="shop.php" data-nav-page="shop" class="footer-nav-link<?= in_array($activePage ?? '', ['shop', 'product'], true) ? ' active' : '' ?>">Shop</a>
         <a href="kitchen.php" data-nav-page="kitchen" class="footer-nav-link<?= ($activePage ?? '') === 'kitchen' ? ' active' : '' ?>">Rice Kitchen</a>
+        <a href="confirmation.php" data-nav-page="confirmation" class="footer-nav-link<?= ($activePage ?? '') === 'confirmation' ? ' active' : '' ?>">Track Order</a>
         <span class="footer-nav-divider" aria-hidden="true"></span>
         <a href="admin.php" data-nav-page="admin" class="footer-admin-link<?= ($activePage ?? '') === 'admin' ? ' active' : '' ?>">Admin Portal</a>
       </nav>

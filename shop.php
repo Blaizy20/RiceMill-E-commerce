@@ -9,12 +9,13 @@ require_once __DIR__ . '/includes/header.php';
 
 $sizes = ALLOWED_SACK_SIZES;
 $defaultSize = DEFAULT_SACK_SIZE;
+$inventoryMap = get_inventory_map();
 ?>
 
 <section class="container shop-section">
   <header class="shop-page-header">
     <h1 class="section-title" id="shop-page-title" tabindex="-1"><?= h(SITE_NAME) ?> Shop</h1>
-    <p class="section-sub">Freshly milled Bulacan rice available in 25 kg and 50 kg sacks. Tap any rice sack to explore cooking guides and details.</p>
+    <p class="section-sub">Freshly milled Bulacan rice available in 25 kg and 50 kg sacks with live mill stock availability. Tap any rice sack to explore cooking guides and details.</p>
   </header>
 
   <div id="shop-products-grid" class="grid-3 shop-grid">
@@ -23,8 +24,11 @@ $defaultSize = DEFAULT_SACK_SIZE;
       $perKg = format_per_kg_rate((int) $prod['basePricePerKg'], $defaultSize);
       $sackImg = (string) ($prod['sackPhoto'] ?? '');
       $detailHref = 'product.php?id=' . rawurlencode($prod['id']);
+      $stockCount = (int) ($inventoryMap[$prod['id']] ?? 0);
+      $stockMeta = get_stock_meta($stockCount);
+      $isOut = $stockMeta['state'] === 'out';
     ?>
-      <article class="card shop-card" id="shop-card-<?= h($prod['id']) ?>">
+      <article class="card shop-card<?= $isOut ? ' is-out-of-stock' : '' ?>" id="shop-card-<?= h($prod['id']) ?>">
         <a
           href="<?= h($detailHref) ?>"
           class="shop-card-media shop-card-media-link"
@@ -53,7 +57,13 @@ $defaultSize = DEFAULT_SACK_SIZE;
                 <?= h($prod['name']) ?>
               </a>
             </h2>
-            <span class="tag">Best for: <?= h($prod['bestFor']) ?></span>
+            <div class="shop-card-badges">
+              <span class="tag">Best for: <?= h($prod['bestFor']) ?></span>
+              <span class="stock-pill stock-pill-<?= h($stockMeta['state']) ?> tabular-nums" id="shop-stock-<?= h($prod['id']) ?>">
+                <span class="stock-dot" aria-hidden="true"></span>
+                <?= h($stockMeta['label']) ?>
+              </span>
+            </div>
           </div>
 
           <div class="shop-purchase-row">
@@ -84,7 +94,12 @@ $defaultSize = DEFAULT_SACK_SIZE;
               href="<?= h($detailHref) ?>"
               class="btn-link shop-btn-details"
               data-transition-product="<?= h($prod['id']) ?>">View Details</a>
-            <button type="button" class="btn-primary shop-btn-cart" onclick="addToCartFromShop(this, '<?= h($prod['id']) ?>')">Add to Cart</button>
+            <button
+              type="button"
+              class="btn-primary shop-btn-cart"
+              id="shop-add-btn-<?= h($prod['id']) ?>"
+              onclick="addToCartFromShop(this, '<?= h($prod['id']) ?>')"
+              <?= $isOut ? 'disabled' : '' ?>><?= $isOut ? 'Out of Stock' : 'Add to Cart' ?></button>
           </div>
         </div>
       </article>

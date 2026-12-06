@@ -740,8 +740,71 @@
   }
 
   /* PHP SESSION-BACKED CART DRAWER */
+  function escapeHtmlSafe(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getLiveInventoryMap() {
+    return (global.RICEMILL_DATA && global.RICEMILL_DATA.inventory) || {};
+  }
+
+  function syncStockBadgesOnPage(invMap) {
+    if (!invMap || typeof invMap !== "object") return;
+    if (global.RICEMILL_DATA) global.RICEMILL_DATA.inventory = invMap;
+
+    const keys = Object.keys(invMap);
+    for (let i = 0; i < keys.length; i++) {
+      const pid = keys[i];
+      const stock = Math.max(0, Number(invMap[pid] || 0));
+      const state = stock === 0 ? "out" : (stock < 20 ? "low" : "in");
+      const label = stock === 0
+        ? "Out of Stock"
+        : (stock < 20 ? ("Low Stock · " + stock + " sacks left") : ("In Stock · " + stock + " sacks"));
+
+      const shopBadge = document.getElementById("shop-stock-" + pid);
+      if (shopBadge) {
+        shopBadge.className = "stock-pill stock-pill-" + state + " tabular-nums";
+        shopBadge.innerHTML = '<span class="stock-dot" aria-hidden="true"></span>' + escapeHtmlSafe(label);
+      }
+      const shopCard = document.getElementById("shop-card-" + pid);
+      if (shopCard) shopCard.classList.toggle("is-out-of-stock", stock === 0);
+      const shopAddBtn = document.getElementById("shop-add-btn-" + pid);
+      if (shopAddBtn) {
+        shopAddBtn.disabled = stock === 0;
+        if (!shopAddBtn.classList.contains("is-added")) {
+          shopAddBtn.textContent = stock === 0 ? "Out of Stock" : "Add to Cart";
+        }
+      }
+
+      const activeProd = global.RICEMILL_DATA && global.RICEMILL_DATA.activeProduct;
+      if (activeProd && activeProd.id === pid) {
+        const prodBadge = document.getElementById("prod-stock-badge");
+        if (prodBadge) {
+          prodBadge.className = "stock-pill stock-pill-" + state + " tabular-nums";
+          prodBadge.innerHTML = '<span class="stock-dot" aria-hidden="true"></span>' + escapeHtmlSafe(label);
+        }
+        const prodBtn = document.getElementById("prod-add-cart-btn");
+        if (prodBtn) {
+          prodBtn.disabled = stock === 0;
+          if (!prodBtn.classList.contains("is-added")) {
+            prodBtn.textContent = stock === 0 ? "Out of Stock" : "Add to Cart";
+          }
+        }
+      }
+    }
+  }
+
+  let latestCartSummary = { items: [], count: 0, totalKg: 0, subtotal: 0 };
+
   function renderCartDrawer(cartSummary) {
-    const summary = cartSummary || { items: [], count: 0, subtotal: 0 };
+    const summary = cartSummary || { items: [], count: 0, totalKg: 0, subtotal: 0 };
+    latestCartSummary = summary;
+    if (global.RICEMILL_DATA) global.RICEMILL_DATA.cart = summary;
+
     const container = document.getElementById("cart-items-container");
     const countEl = document.getElementById("nav-cart-count");
     const subtotalEl = document.getElementById("cart-subtotal-display");
@@ -784,17 +847,22 @@
     let html = "";
     for (let i = 0; i < summary.items.length; i++) {
       const item = summary.items[i];
+      const avail = typeof item.availableStock === "number" ? item.availableStock : null;
+      const stockWarn = avail !== null && item.qty > avail
+        ? '<p class="cart-stock-warn">' + (avail === 0 ? "Out of stock — remove to checkout." : ("Only " + avail + " sacks left in stock.")) + "</p>"
+        : "";
       html +=
-        '<div class="cart-item-row">' +
+        '<div class="cart-item-row' + (stockWarn ? ' cart-item-shortage' : '') + '">' +
           '<div class="cart-item-head">' +
-            '<strong>' + item.productName + ' <span class="cart-item-size">(' + item.sizeKg + '&nbsp;kg)</span></strong>' +
+            '<strong>' + escapeHtmlSafe(item.productName) + ' <span class="cart-item-size">(' + item.sizeKg + '&nbsp;kg)</span></strong>' +
             '<span class="tabular-nums">' + formatPeso(item.lineTotal) + '</span>' +
           '</div>' +
+          stockWarn +
           '<div class="cart-item-actions">' +
             '<div class="inline-controls">' +
-              '<button type="button" class="btn-stepper" onclick="changeCartItemQty(' + item.index + ', -1)" aria-label="Decrease quantity of ' + item.productName + '">-</button>' +
+              '<button type="button" class="btn-stepper" onclick="changeCartItemQty(' + item.index + ', -1)" aria-label="Decrease quantity of ' + escapeHtmlSafe(item.productName) + '">-</button>' +
               '<span class="tabular-nums">Qty: ' + item.qty + '</span>' +
-              '<button type="button" class="btn-stepper" onclick="changeCartItemQty(' + item.index + ', 1)" aria-label="Increase quantity of ' + item.productName + '">+</button>' +
+              '<button type="button" class="btn-stepper" onclick="changeCartItemQty(' + item.index + ', 1)" aria-label="Increase quantity of ' + escapeHtmlSafe(item.productName) + '">+</button>' +
             '</div>' +
             '<button type="button" onclick="removeCartItem(' + item.index + ')">Remove</button>' +
           '</div>' +
@@ -811,9 +879,16 @@
     })
       .then(function (res) { return res.json(); })
       .then(function (data) {
-        if (data && data.ok && data.cart) {
+        if (data && data.inventory) {
+          syncStockBadgesOnPage(data.inventory);
+        }
+        if (data && data.cart) {
           renderCartDrawer(data.cart);
+        }
+        if (data && data.ok) {
           if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
+        } else if (data && data.error) {
+          showToast(data.error);
         }
         return data;
       })
@@ -823,11 +898,12 @@
   }
 
   function addToCart(productId, sizeKg, qty, sourceBtn) {
-    global.playPour();
-    if (sourceBtn) {
-      animateGrainToCart(sourceBtn);
-      flashButtonAdded(sourceBtn);
+    const inv = getLiveInventoryMap();
+    if (typeof inv[productId] === "number" && inv[productId] <= 0) {
+      showToast("This rice variety is currently out of stock.");
+      return Promise.resolve({ ok: false, outOfStock: true });
     }
+
     return postCartAction({
       action: "add",
       productId: productId,
@@ -835,6 +911,11 @@
       qty: qty || 1
     }).then(function (data) {
       if (data && data.ok) {
+        global.playPour();
+        if (sourceBtn) {
+          animateGrainToCart(sourceBtn);
+          flashButtonAdded(sourceBtn);
+        }
         const navCartBtn = document.getElementById("cart-nav-btn");
         if (navCartBtn) {
           navCartBtn.classList.remove("cart-bump");
@@ -842,6 +923,7 @@
         }
         showToast("Added " + sizeKg + " kg sack to cart.");
       }
+      return data;
     });
   }
 
@@ -933,34 +1015,596 @@
     topZone.addEventListener("pointercancel", endSwipe);
   }
 
-  function placeOrder() {
-    const btn = document.getElementById("place-order-btn");
-    if (btn && btn.disabled) return;
-    if (btn) btn.disabled = true;
+  /* ACCESSIBLE FORM VALIDATION (:user-invalid + synced aria-invalid + data-error) */
+  function syncFieldAria(el) {
+    if (!el || !el.matches || !el.matches("input, select, textarea")) return;
+    let isInvalid = false;
+    try {
+      isInvalid = el.matches(":user-invalid") || el.classList.contains("user-invalid-fallback");
+    } catch (e) {
+      isInvalid = el.classList.contains("user-invalid-fallback");
+    }
+    el.setAttribute("aria-invalid", isInvalid ? "true" : "false");
+    const errId = el.getAttribute("data-error");
+    if (errId) {
+      const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(function (id) {
+        return id && id !== errId;
+      });
+      if (isInvalid) ids.push(errId);
+      if (ids.length) el.setAttribute("aria-describedby", ids.join(" "));
+      else el.removeAttribute("aria-describedby");
+    }
+  }
+
+  function validateFormAndFocusFirst(form) {
+    if (!form) return true;
+    const controls = form.querySelectorAll("input, select, textarea");
+    let firstBad = null;
+    for (let i = 0; i < controls.length; i++) {
+      const el = controls[i];
+      if (el.disabled || el.offsetParent === null) continue;
+      if (typeof el.checkValidity === "function" && !el.checkValidity()) {
+        el.classList.add("user-invalid-fallback");
+        syncFieldAria(el);
+        if (!firstBad) firstBad = el;
+      } else {
+        el.classList.remove("user-invalid-fallback");
+        syncFieldAria(el);
+      }
+    }
+    if (firstBad) {
+      firstBad.focus();
+      return false;
+    }
+    return true;
+  }
+
+  function clearFormValidationState(form) {
+    if (!form) return;
+    const controls = form.querySelectorAll("input, select, textarea");
+    for (let i = 0; i < controls.length; i++) {
+      controls[i].classList.remove("user-invalid-fallback");
+      controls[i].setAttribute("aria-invalid", "false");
+    }
+  }
+
+  function wireFormValidationListeners() {
+    document.addEventListener("blur", function (e) {
+      const el = e.target;
+      if (!el || !el.matches || !el.matches(".mill-form input, .mill-form textarea, .mill-form select")) return;
+      if (el.value !== "" && typeof el.checkValidity === "function") {
+        el.classList.toggle("user-invalid-fallback", !el.checkValidity());
+      }
+      syncFieldAria(el);
+    }, true);
+
+    document.addEventListener("input", function (e) {
+      const el = e.target;
+      if (!el || !el.matches || !el.matches(".mill-form input, .mill-form textarea, .mill-form select")) return;
+      if (el.classList.contains("user-invalid-fallback") && typeof el.checkValidity === "function" && el.checkValidity()) {
+        el.classList.remove("user-invalid-fallback");
+      }
+      syncFieldAria(el);
+    }, true);
+  }
+
+  function togglePasswordMask(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input || !btn) return;
+    const revealing = input.type === "password";
+    input.type = revealing ? "text" : "password";
+    btn.setAttribute("aria-pressed", revealing ? "true" : "false");
+    btn.setAttribute("aria-label", revealing ? "Hide password" : "Show password");
+    btn.textContent = revealing ? "Hide" : "Show";
+  }
+
+  function fillDemoCredentials(prefix) {
+    const emailEl = document.getElementById(prefix + "-email");
+    const passEl = document.getElementById(prefix + "-password");
+    if (emailEl) {
+      emailEl.value = "juan@example.com";
+      emailEl.classList.remove("user-invalid-fallback");
+      syncFieldAria(emailEl);
+    }
+    if (passEl) {
+      passEl.value = "ricemill123";
+      passEl.classList.remove("user-invalid-fallback");
+      syncFieldAria(passEl);
+    }
+  }
+
+  /* CUSTOMER ACCOUNT & CHECKOUT STATE */
+  let currentCustomer = null;
+  let guestCheckoutAllowed = false;
+
+  function getCustomerFirstName(customer) {
+    if (!customer || !customer.name) return "";
+    return String(customer.name).trim().split(/\s+/)[0] || "Account";
+  }
+
+  function syncHeaderAccountUI(customer) {
+    currentCustomer = customer || null;
+    if (global.RICEMILL_DATA) global.RICEMILL_DATA.customer = currentCustomer;
+
+    const first = getCustomerFirstName(currentCustomer);
+    const desktopBtn = document.getElementById("account-nav-btn");
+    const mobileBtn = document.getElementById("account-nav-btn-mobile");
+
+    [
+      { el: desktopBtn, fallback: "Sign In" },
+      { el: mobileBtn, fallback: "Account" }
+    ].forEach(function (entry) {
+      if (!entry.el) return;
+      const dot = entry.el.querySelector(".nav-account-dot");
+      const label = entry.el.querySelector(".nav-account-label");
+      if (dot) dot.classList.toggle("is-signed-in", Boolean(currentCustomer));
+      if (label) label.textContent = currentCustomer ? first : entry.fallback;
+      entry.el.setAttribute(
+        "aria-label",
+        currentCustomer ? ("Open account for " + currentCustomer.name) : "Sign in or track order"
+      );
+    });
+  }
+
+  function showFormAlert(elId, msg) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.textContent = "";
+    } else {
+      el.hidden = false;
+      el.textContent = msg;
+    }
+  }
+
+  /* CHECKOUT FLOW (Flowchart Fig. 1: Logged in? -> Checkout Form -> Stock Available? -> Confirm) */
+  function setCheckoutAuthMode(mode) {
+    const isReg = mode === "register";
+    const tabLogin = document.getElementById("checkout-tab-login");
+    const tabReg = document.getElementById("checkout-tab-register");
+    const formLogin = document.getElementById("checkout-login-form");
+    const formReg = document.getElementById("checkout-register-form");
+    const track = document.getElementById("checkout-auth-tabs");
+
+    if (tabLogin) {
+      tabLogin.classList.toggle("btn-active", !isReg);
+      tabLogin.setAttribute("aria-selected", !isReg ? "true" : "false");
+    }
+    if (tabReg) {
+      tabReg.classList.toggle("btn-active", isReg);
+      tabReg.setAttribute("aria-selected", isReg ? "true" : "false");
+    }
+    if (formLogin) formLogin.hidden = isReg;
+    if (formReg) formReg.hidden = !isReg;
+    showFormAlert("checkout-auth-alert", "");
+    if (track) updateGlideTrack(track, true);
+  }
+
+  function syncCheckoutFulfillmentUI() {
+    const codRadio = document.getElementById("co-fulfill-cod");
+    const addrWrap = document.getElementById("co-address-field");
+    const addrInput = document.getElementById("co-delivery-address");
+    const isCod = Boolean(codRadio && codRadio.checked);
+    if (addrWrap) addrWrap.hidden = !isCod;
+    if (addrInput) {
+      addrInput.required = isCod;
+      if (!isCod) {
+        addrInput.classList.remove("user-invalid-fallback");
+        syncFieldAria(addrInput);
+      }
+    }
+  }
+
+  function renderCheckoutOrderSummary() {
+    const box = document.getElementById("checkout-summary-box");
+    const confirmBtn = document.getElementById("co-confirm-order-btn");
+    const summary = latestCartSummary || { items: [], count: 0, totalKg: 0, subtotal: 0 };
+
+    if (confirmBtn) {
+      confirmBtn.textContent = "Confirm Order · " + formatPeso(summary.subtotal || 0);
+    }
+    if (!box) return;
+
+    const lines = (summary.items || []).map(function (it) {
+      return (
+        '<div class="checkout-summary-line">' +
+          '<span>' + it.qty + 'x ' + escapeHtmlSafe(it.productName) + ' (' + it.sizeKg + ' kg)</span>' +
+          '<strong class="tabular-nums">' + formatPeso(it.lineTotal) + '</strong>' +
+        '</div>'
+      );
+    }).join("");
+
+    box.innerHTML =
+      '<div class="checkout-summary-lines">' + lines + '</div>' +
+      '<div class="checkout-summary-total">' +
+        '<span>Total (' + (summary.count || 0) + ' ' + ((summary.count || 0) === 1 ? 'sack' : 'sacks') + ' · ' + (summary.totalKg || 0) + ' kg)</span>' +
+        '<strong class="tabular-nums">' + formatPeso(summary.subtotal || 0) + '</strong>' +
+      '</div>';
+  }
+
+  function populateCheckoutStep() {
+    const authStep = document.getElementById("checkout-auth-step");
+    const orderStep = document.getElementById("checkout-order-step");
+    const subtitle = document.getElementById("checkout-step-subtitle");
+    const signedBanner = document.getElementById("checkout-signed-banner");
+    const signedLabel = document.getElementById("checkout-signed-label");
+    const needsAuth = !currentCustomer && !guestCheckoutAllowed;
+
+    if (authStep) authStep.hidden = !needsAuth;
+    if (orderStep) orderStep.hidden = needsAuth;
+    showFormAlert("checkout-auth-alert", "");
+    showFormAlert("checkout-stock-alert", "");
+
+    if (needsAuth) {
+      if (subtitle) subtitle.textContent = "Step 1 of 2 — Sign in or register before placing your order.";
+      setCheckoutAuthMode("login");
+      const track = document.getElementById("checkout-auth-tabs");
+      if (track) setTimeout(function () { updateGlideTrack(track, false); }, 30);
+    } else {
+      if (subtitle) subtitle.textContent = "Step 2 of 2 — Confirm contact & Cash on Pickup / COD details.";
+      if (signedBanner) signedBanner.hidden = !currentCustomer;
+      if (signedLabel && currentCustomer) {
+        signedLabel.textContent = "Signed in as " + currentCustomer.name + " (" + currentCustomer.email + ")";
+      }
+      const nameEl = document.getElementById("co-customer-name");
+      const phoneEl = document.getElementById("co-customer-phone");
+      const addrEl = document.getElementById("co-delivery-address");
+      if (currentCustomer) {
+        if (nameEl && !nameEl.value) nameEl.value = currentCustomer.name || "";
+        if (phoneEl && !phoneEl.value) phoneEl.value = currentCustomer.phone || "";
+        if (addrEl && !addrEl.value) addrEl.value = currentCustomer.defaultAddress || "";
+      }
+      renderCheckoutOrderSummary();
+      syncCheckoutFulfillmentUI();
+    }
+  }
+
+  function openCheckoutModal() {
+    if (!latestCartSummary || !latestCartSummary.count) {
+      showToast("Your sack cart is empty.");
+      return;
+    }
+    const modal = document.getElementById("checkout-modal");
+    if (!modal) return;
+    toggleCartDrawer(false);
+    if (typeof global.toggleChatWidget === "function") global.toggleChatWidget(false);
+    guestCheckoutAllowed = false;
+    populateCheckoutStep();
+    modal.removeAttribute("data-closing");
+    if (!modal.open && typeof modal.showModal === "function") {
+      modal.showModal();
+    }
+    const track = document.getElementById("checkout-auth-tabs");
+    if (track) setTimeout(function () { updateGlideTrack(track, false); }, 50);
+  }
+
+  function closeCheckoutModal() {
+    const modal = document.getElementById("checkout-modal");
+    closeTopLayerDialog(modal);
+  }
+
+  function continueCheckoutAsGuest() {
+    guestCheckoutAllowed = true;
+    populateCheckoutStep();
+    const nameEl = document.getElementById("co-customer-name");
+    if (nameEl) nameEl.focus();
+  }
+
+  function submitCheckoutOrder(e) {
+    if (e) e.preventDefault();
+    const form = document.getElementById("checkout-transaction-form");
+    const submitBtn = document.getElementById("co-confirm-order-btn");
+    showFormAlert("checkout-stock-alert", "");
+
+    if (!validateFormAndFocusFirst(form)) return;
+
+    const fd = new FormData(form);
+    const payload = {
+      customerName: String(fd.get("customerName") || "").trim(),
+      customerPhone: String(fd.get("customerPhone") || "").trim(),
+      customerEmail: currentCustomer ? (currentCustomer.email || "") : "",
+      fulfillmentMethod: String(fd.get("fulfillmentMethod") || "Cash on Pickup"),
+      deliveryAddress: String(fd.get("deliveryAddress") || "").trim(),
+      notes: String(fd.get("notes") || "").trim()
+    };
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Checking stock & placing order...";
+    }
     global.playPour();
 
     fetch("api/checkout.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json" }
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
     })
       .then(function (res) { return res.json(); })
       .then(function (data) {
+        if (data && data.inventory) {
+          syncStockBadgesOnPage(data.inventory);
+        }
+        if (data && data.cart) {
+          renderCartDrawer(data.cart);
+        }
         if (data && data.ok && data.redirect) {
           if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
-          toggleCartDrawer(false);
+          closeCheckoutModal();
+          clearFormValidationState(form);
+          form.reset();
+          renderCartDrawer({ items: [], count: 0, totalKg: 0, subtotal: 0 });
           if (typeof global.navigateTo === "function") {
             global.navigateTo(data.redirect, { force: true });
           } else {
             window.location.href = data.redirect;
           }
         } else {
-          if (btn) btn.disabled = false;
-          showToast((data && data.error) || "Unable to complete checkout.");
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Confirm Order · " + formatPeso((latestCartSummary && latestCartSummary.subtotal) || 0);
+          }
+          const msg = (data && data.error) || "Unable to complete checkout.";
+          showFormAlert("checkout-stock-alert", msg);
+          if (data && data.outOfStock) {
+            showToast("Stock alert: " + msg);
+          }
         }
       })
       .catch(function () {
-        if (btn) btn.disabled = false;
-        showToast("Checkout failed. Please try again.");
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Confirm Order · " + formatPeso((latestCartSummary && latestCartSummary.subtotal) || 0);
+        }
+        showFormAlert("checkout-stock-alert", "Network error while submitting order. Please try again.");
+      });
+  }
+
+  function placeOrder() {
+    openCheckoutModal();
+  }
+
+  /* CUSTOMER ACCOUNT & ORDER LOOKUP MODAL */
+  function setAccountAuthMode(mode) {
+    const isReg = mode === "register";
+    const tabLogin = document.getElementById("account-tab-login");
+    const tabReg = document.getElementById("account-tab-register");
+    const formLogin = document.getElementById("account-login-form");
+    const formReg = document.getElementById("account-register-form");
+    const track = document.getElementById("account-auth-tabs");
+
+    if (tabLogin) {
+      tabLogin.classList.toggle("btn-active", !isReg);
+      tabLogin.setAttribute("aria-selected", !isReg ? "true" : "false");
+    }
+    if (tabReg) {
+      tabReg.classList.toggle("btn-active", isReg);
+      tabReg.setAttribute("aria-selected", isReg ? "true" : "false");
+    }
+    if (formLogin) formLogin.hidden = isReg;
+    if (formReg) formReg.hidden = !isReg;
+    showFormAlert("account-auth-alert", "");
+    if (track) updateGlideTrack(track, true);
+  }
+
+  function renderAccountOrdersList(orders) {
+    const list = document.getElementById("account-orders-list");
+    if (!list) return;
+    if (!Array.isArray(orders) || orders.length === 0) {
+      list.innerHTML = renderEmptyStateMarkup({
+        title: "No transactions yet",
+        message: "Orders placed with your account will appear here with live fulfillment status.",
+        ctaLabel: "Browse Shop",
+        ctaHref: "shop.php",
+        ctaAttr: 'onclick="playClick(); closeAccountModal()"'
+      });
+      return;
+    }
+
+    list.innerHTML = orders.map(function (ord) {
+      const isPaid = ord.paymentStatus === "Paid";
+      return (
+        '<a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" class="account-order-row" onclick="closeAccountModal()">' +
+          '<div class="account-order-top">' +
+            '<strong class="tabular-nums">' + escapeHtmlSafe(ord.id) + '</strong>' +
+            '<span class="payment-badge ' + (isPaid ? 'payment-badge-paid' : 'payment-badge-pending') + '">' + escapeHtmlSafe(ord.status) + '</span>' +
+          '</div>' +
+          '<p class="text-muted text-xs">' + escapeHtmlSafe(ord.summary) + '</p>' +
+          '<div class="account-order-foot text-xs tabular-nums">' +
+            '<span>' + escapeHtmlSafe(ord.createdAt) + ' · ' + escapeHtmlSafe(ord.fulfillmentMethod) + '</span>' +
+            '<strong>' + escapeHtmlSafe(ord.total) + '</strong>' +
+          '</div>' +
+        '</a>'
+      );
+    }).join("");
+  }
+
+  function syncAccountModalView(orders) {
+    const signedIn = document.getElementById("account-signed-in-view");
+    const signedOut = document.getElementById("account-signed-out-view");
+    const nameEl = document.getElementById("account-profile-name");
+    const metaEl = document.getElementById("account-profile-meta");
+
+    if (signedIn) signedIn.hidden = !currentCustomer;
+    if (signedOut) signedOut.hidden = Boolean(currentCustomer);
+
+    if (currentCustomer) {
+      if (nameEl) nameEl.textContent = currentCustomer.name || "Customer";
+      if (metaEl) {
+        metaEl.textContent = [currentCustomer.email, currentCustomer.phone].filter(Boolean).join(" · ");
+      }
+      if (Array.isArray(orders)) renderAccountOrdersList(orders);
+    } else {
+      setAccountAuthMode("login");
+      const track = document.getElementById("account-auth-tabs");
+      if (track) setTimeout(function () { updateGlideTrack(track, false); }, 40);
+    }
+  }
+
+  function openAccountModal() {
+    const modal = document.getElementById("account-modal");
+    if (!modal) return;
+    if (typeof global.toggleChatWidget === "function") global.toggleChatWidget(false);
+    const fb = document.getElementById("account-lookup-feedback");
+    if (fb) {
+      fb.textContent = "";
+      fb.classList.remove("is-visible");
+    }
+    syncAccountModalView();
+    modal.removeAttribute("data-closing");
+    if (!modal.open && typeof modal.showModal === "function") {
+      modal.showModal();
+    }
+
+    fetch("api/auth.php", { credentials: "same-origin" })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data && data.ok) {
+          syncHeaderAccountUI(data.customer);
+          syncAccountModalView(data.orders || []);
+        }
+      })
+      .catch(function () {});
+  }
+
+  function closeAccountModal() {
+    const modal = document.getElementById("account-modal");
+    closeTopLayerDialog(modal);
+  }
+
+  function submitCustomerLogin(e, context) {
+    if (e) e.preventDefault();
+    const form = e ? e.target : null;
+    const alertId = context === "checkout" ? "checkout-auth-alert" : "account-auth-alert";
+    showFormAlert(alertId, "");
+    if (!validateFormAndFocusFirst(form)) return;
+
+    const fd = new FormData(form);
+    fetch("api/auth.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "login",
+        email: String(fd.get("email") || "").trim(),
+        password: String(fd.get("password") || "")
+      })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data && data.ok && data.customer) {
+          syncHeaderAccountUI(data.customer);
+          clearFormValidationState(form);
+          form.reset();
+          if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
+          showToast("Welcome back, " + getCustomerFirstName(data.customer) + "!");
+          if (context === "checkout") {
+            populateCheckoutStep();
+          } else {
+            syncAccountModalView(data.orders || []);
+          }
+        } else {
+          showFormAlert(alertId, (data && data.error) || "Sign in failed.");
+        }
+      })
+      .catch(function () {
+        showFormAlert(alertId, "Could not reach server. Please try again.");
+      });
+  }
+
+  function submitCustomerRegister(e, context) {
+    if (e) e.preventDefault();
+    const form = e ? e.target : null;
+    const alertId = context === "checkout" ? "checkout-auth-alert" : "account-auth-alert";
+    showFormAlert(alertId, "");
+    if (!validateFormAndFocusFirst(form)) return;
+
+    const fd = new FormData(form);
+    fetch("api/auth.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "register",
+        name: String(fd.get("name") || "").trim(),
+        email: String(fd.get("email") || "").trim(),
+        phone: String(fd.get("phone") || "").trim(),
+        password: String(fd.get("password") || "")
+      })
+    })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data && data.ok && data.customer) {
+          syncHeaderAccountUI(data.customer);
+          clearFormValidationState(form);
+          form.reset();
+          if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
+          showToast("Account created! Welcome, " + getCustomerFirstName(data.customer) + ".");
+          if (context === "checkout") {
+            populateCheckoutStep();
+          } else {
+            syncAccountModalView(data.orders || []);
+          }
+        } else {
+          showFormAlert(alertId, (data && data.error) || "Registration failed.");
+        }
+      })
+      .catch(function () {
+        showFormAlert(alertId, "Could not reach server. Please try again.");
+      });
+  }
+
+  function logoutCustomer(context) {
+    fetch("api/auth.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" })
+    })
+      .then(function () {
+        syncHeaderAccountUI(null);
+        guestCheckoutAllowed = false;
+        if (typeof global.invalidateRouteCache === "function") global.invalidateRouteCache();
+        showToast("Signed out.");
+        if (context === "checkout") {
+          populateCheckoutStep();
+        } else {
+          syncAccountModalView([]);
+        }
+      })
+      .catch(function () {});
+  }
+
+  function lookupOrderReference(e, inputId, feedbackId) {
+    if (e) e.preventDefault();
+    const input = document.getElementById(inputId);
+    const fb = document.getElementById(feedbackId);
+    const query = input ? input.value.trim() : "";
+    if (!query) return;
+
+    if (fb) {
+      fb.textContent = "";
+      fb.classList.remove("is-visible");
+    }
+
+    fetch("api/orders.php?id=" + encodeURIComponent(query), { credentials: "same-origin" })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (data && data.ok && data.order) {
+          closeAccountModal();
+          const url = "confirmation.php?order=" + encodeURIComponent(data.order.id);
+          if (typeof global.navigateTo === "function") {
+            global.navigateTo(url, { force: true });
+          } else {
+            window.location.href = url;
+          }
+        } else if (fb) {
+          fb.textContent = (data && data.error) || "Order reference not found.";
+          fb.classList.add("is-visible");
+        }
+      })
+      .catch(function () {
+        if (fb) {
+          fb.textContent = "Could not look up order right now.";
+          fb.classList.add("is-visible");
+        }
       });
   }
 
@@ -1081,7 +1725,9 @@
   function initNativeDialogs() {
     const kitchenModal = document.getElementById("kitchen-clip-modal");
     const millerModal = document.getElementById("miller-modal");
-    const dialogs = [kitchenModal, millerModal].filter(Boolean);
+    const checkoutModal = document.getElementById("checkout-modal");
+    const accountModal = document.getElementById("account-modal");
+    const dialogs = [kitchenModal, millerModal, checkoutModal, accountModal].filter(Boolean);
 
     if (kitchenModal && !kitchenModal.dataset.wired) {
       kitchenModal.dataset.wired = "1";
@@ -1144,6 +1790,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     initNativeDialogs();
     initCartSheetSwipe();
+    wireFormValidationListeners();
     syncGlideTracks(document, false);
     initScrollSettlers(document);
     if (document.fonts && document.fonts.ready) {
@@ -1151,8 +1798,10 @@
         syncGlideTracks(document, false);
       });
     }
-    if (global.RICEMILL_DATA && global.RICEMILL_DATA.cart) {
-      renderCartDrawer(global.RICEMILL_DATA.cart);
+    if (global.RICEMILL_DATA) {
+      if (global.RICEMILL_DATA.cart) renderCartDrawer(global.RICEMILL_DATA.cart);
+      if (global.RICEMILL_DATA.inventory) syncStockBadgesOnPage(global.RICEMILL_DATA.inventory);
+      if ("customer" in global.RICEMILL_DATA) syncHeaderAccountUI(global.RICEMILL_DATA.customer);
     }
   });
 
@@ -1168,11 +1817,28 @@
   global.renderCookClip = renderCookClip;
   global.animateGrainToCart = animateGrainToCart;
   global.renderCartDrawer = renderCartDrawer;
+  global.syncStockBadgesOnPage = syncStockBadgesOnPage;
   global.addToCart = addToCart;
   global.changeCartItemQty = changeCartItemQty;
   global.removeCartItem = removeCartItem;
   global.toggleCartDrawer = toggleCartDrawer;
   global.placeOrder = placeOrder;
+  global.openCheckoutModal = openCheckoutModal;
+  global.closeCheckoutModal = closeCheckoutModal;
+  global.setCheckoutAuthMode = setCheckoutAuthMode;
+  global.continueCheckoutAsGuest = continueCheckoutAsGuest;
+  global.syncCheckoutFulfillmentUI = syncCheckoutFulfillmentUI;
+  global.submitCheckoutOrder = submitCheckoutOrder;
+  global.openAccountModal = openAccountModal;
+  global.closeAccountModal = closeAccountModal;
+  global.setAccountAuthMode = setAccountAuthMode;
+  global.submitCustomerLogin = submitCustomerLogin;
+  global.submitCustomerRegister = submitCustomerRegister;
+  global.logoutCustomer = logoutCustomer;
+  global.fillDemoCredentials = fillDemoCredentials;
+  global.togglePasswordMask = togglePasswordMask;
+  global.lookupOrderReference = lookupOrderReference;
+  global.syncHeaderAccountUI = syncHeaderAccountUI;
   global.openKitchenClipModal = openKitchenClipModal;
   global.closeKitchenClipModal = closeKitchenClipModal;
   global.openMillerModal = openMillerModal;
