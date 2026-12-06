@@ -65,14 +65,26 @@ $_SESSION['chat_rate'] = $timestamps;
 
 function load_env_secret(string $key): string
 {
+    $sanitize = static function (string $raw): string {
+        $v = trim($raw, " \t\n\r\0\x0B\"'");
+        if (stripos($v, 'Bearer ') === 0) {
+            $v = trim(substr($v, 7), " \t\n\r\0\x0B\"'");
+        }
+        return $v;
+    };
+
     $candidates = [
         getenv($key),
         $_ENV[$key] ?? false,
         $_SERVER[$key] ?? false,
+        $_SERVER['REDIRECT_' . $key] ?? false,
     ];
     foreach ($candidates as $val) {
-        if (is_string($val) && trim($val) !== '') {
-            return trim($val);
+        if (is_string($val)) {
+            $clean = $sanitize($val);
+            if ($clean !== '') {
+                return $clean;
+            }
         }
     }
 
@@ -87,7 +99,7 @@ function load_env_secret(string $key): string
                 }
                 [$k, $v] = explode('=', $line, 2);
                 if (trim($k) === $key) {
-                    return trim($v, " \t\n\r\0\x0B\"'");
+                    return $sanitize($v);
                 }
             }
         }
@@ -97,7 +109,7 @@ function load_env_secret(string $key): string
     if (is_file($phpConfig)) {
         $cfg = @include $phpConfig;
         if (is_array($cfg) && !empty($cfg[$key]) && is_string($cfg[$key])) {
-            return trim($cfg[$key]);
+            return $sanitize($cfg[$key]);
         }
     }
 
@@ -694,6 +706,22 @@ function http_post_json(string $url, array $body, array $headers, int $timeoutSe
         return ['status' => 0, 'body' => ''];
     }
 
+    $hasUserAgent = false;
+    $hasAccept = false;
+    foreach ($headers as $hLine) {
+        if (stripos($hLine, 'User-Agent:') === 0) {
+            $hasUserAgent = true;
+        } elseif (stripos($hLine, 'Accept:') === 0) {
+            $hasAccept = true;
+        }
+    }
+    if (!$hasUserAgent) {
+        $headers[] = 'User-Agent: JhoszRiceMill-Butil/1.0';
+    }
+    if (!$hasAccept) {
+        $headers[] = 'Accept: application/json';
+    }
+
     $responseRaw = false;
     $statusCode = 0;
 
@@ -706,6 +734,8 @@ function http_post_json(string $url, array $body, array $headers, int $timeoutSe
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => $timeoutSec,
                 CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
+                CURLOPT_USERAGENT => 'JhoszRiceMill-Butil/1.0',
                 CURLOPT_HTTPHEADER => $headers,
             ]);
             $responseRaw = curl_exec($ch);
@@ -716,7 +746,8 @@ function http_post_json(string $url, array $body, array $headers, int $timeoutSe
         $ctx = stream_context_create([
             'http' => [
                 'method' => 'POST',
-                'header' => implode("\r\n", $headers) . "\r\n",
+                'protocol_version' => 1.1,
+                'header' => implode("\r\n", $headers) . "\r\nConnection: close\r\n",
                 'content' => $jsonBody,
                 'timeout' => $timeoutSec,
                 'ignore_errors' => true,
@@ -812,7 +843,17 @@ function call_openai_compat_chat(
 
     $res = http_post_json($endpoint, $body, $headers, $timeoutSec);
     if ($res['status'] < 200 || $res['status'] >= 300 || $res['body'] === '') {
-        return ['ok' => false, 'status' => $res['status']];
+        $errCode = '';
+        if ($res['body'] !== '') {
+            $errJson = json_decode($res['body'], true);
+            if (is_array($errJson)) {
+                $rawCode = $errJson['error']['code'] ?? $errJson['error']['type'] ?? '';
+                if (is_string($rawCode) && $rawCode !== '') {
+                    $errCode = preg_replace('/[^a-zA-Z0-9_\-]/', '', $rawCode);
+                }
+            }
+        }
+        return ['ok' => false, 'status' => $res['status'], 'errCode' => $errCode];
     }
 
     $decoded = json_decode($res['body'], true);
@@ -2087,13 +2128,14 @@ if ($replyText === '') {
     $geminiKey = load_env_secret('GEMINI_API_KEY');
     $geminiModel = load_env_secret('GEMINI_MODEL');
     $triedAnyProvider = false;
-    $lastFailureReason = '';
+    $failureReasons = [];
 
     foreach ($providerOrder as $prov) {
         if ($replyText !== '') {
             break;
         }
         if (is_provider_on_cooldown($prov)) {
+            $failureReasons[] = $prov . '_cooldown';
             continue;
         }
 
@@ -2144,12 +2186,12 @@ if ($replyText === '') {
                     $reason = 'gemini:' . $mName . ($usedSearch ? ':search' : ':plain');
                     break;
                 }
-                if ($lastHttpStatus === 429) {
+                if (in_array($lastHttpStatus, [402, 429], true)) {
                     break;
                 }
             }
 
-            if ($replyText === '' && $lastHttpStatus !== 429) {
+            if ($replyText === '' && !in_array($lastHttpStatus, [402, 429], true)) {
                 $compatModels = $geminiModel !== ''
                     ? [$geminiModel, 'gemini-2.5-flash-lite', 'gemini-2.5-flash']
                     : ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
@@ -2176,7 +2218,7 @@ if ($replyText === '') {
                         $reason = 'gemini:' . $mName . ($usedSearch ? ':search' : ':plain');
                         break;
                     }
-                    if ($lastHttpStatus === 429) {
+                    if (in_array($lastHttpStatus, [402, 429], true)) {
                         break;
                     }
                 }
@@ -2186,7 +2228,7 @@ if ($replyText === '') {
                 if (in_array($lastHttpStatus, [402, 429], true)) {
                     set_provider_cooldown('gemini', 300);
                 }
-                $lastFailureReason = 'gemini_http_' . $lastHttpStatus;
+                $failureReasons[] = 'gemini_http_' . $lastHttpStatus;
             }
             continue;
         }
@@ -2201,30 +2243,47 @@ if ($replyText === '') {
         }
 
         $triedAnyProvider = true;
-        $aiRes = call_openai_compat_chat(
-            $cfg['url'],
-            $cfg['key'],
-            $cfg['model'],
-            $plainSystemInstruction,
-            $history,
-            $message,
-            $cfg['headers']
-        );
-        if ($aiRes['ok']) {
-            $replyText = $aiRes['text'];
-            $mode = $prov;
-            $reason = $prov . ':' . $cfg['model'];
+        $modelsToTry = $prov === 'groq'
+            ? array_values(array_unique([$cfg['model'], 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']))
+            : [$cfg['model']];
+
+        $lastSt = 0;
+        $lastErrCode = '';
+        foreach ($modelsToTry as $modelCandidate) {
+            $aiRes = call_openai_compat_chat(
+                $cfg['url'],
+                $cfg['key'],
+                $modelCandidate,
+                $plainSystemInstruction,
+                $history,
+                $message,
+                $cfg['headers']
+            );
+            if ($aiRes['ok']) {
+                $replyText = $aiRes['text'];
+                $mode = $prov;
+                $reason = $prov . ':' . $modelCandidate;
+                break;
+            }
+            $lastSt = (int) ($aiRes['status'] ?? 0);
+            $lastErrCode = (string) ($aiRes['errCode'] ?? '');
+            if (in_array($lastSt, [401, 403], true)) {
+                break;
+            }
+        }
+
+        if ($replyText !== '') {
             break;
         }
-        $st = (int) ($aiRes['status'] ?? 0);
-        if (in_array($st, [402, 429], true)) {
+
+        if (in_array($lastSt, [402, 429], true)) {
             set_provider_cooldown($prov, 300);
         }
-        $lastFailureReason = $prov . '_http_' . $st;
+        $failureReasons[] = $prov . '_http_' . $lastSt . ($lastErrCode !== '' ? ':' . $lastErrCode : '');
     }
 
-    if ($replyText === '' && $triedAnyProvider && $lastFailureReason !== '') {
-        $reason = 'fallback:' . $lastFailureReason;
+    if ($replyText === '' && $triedAnyProvider && !empty($failureReasons)) {
+        $reason = 'fallback:' . implode(',', $failureReasons);
     }
 }
 
