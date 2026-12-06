@@ -24,7 +24,7 @@ if ($currentCustomer !== null && !empty($currentCustomer['name'])) {
   <link rel="stylesheet" href="<?= h(asset_url('assets/css/components.css')) ?>">
   <link rel="stylesheet" href="<?= h(asset_url('assets/css/pages.css')) ?>">
 </head>
-<body>
+<body data-page="<?= h($activePage) ?>">
   <div id="nav-progress-bar" class="nav-progress-bar" aria-hidden="true"></div>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 

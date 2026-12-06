@@ -1,11 +1,51 @@
-/* Admin Page Controller: 5-Module Portal (Sales Dashboard + Charts, Inventory, Orders/Transactions, Products, Media Library) */
+/* Admin Page Controller: Left-Sidebar 5-Module Command Workspace & One-Screen Sales Dashboard */
 (function (global) {
   const TAB_MAP = [
-    { key: "dashboard", tabId: "admin-tab-dash", panelId: "admin-panel-dashboard" },
-    { key: "inventory", tabId: "admin-tab-inv", panelId: "admin-panel-inventory" },
-    { key: "orders", tabId: "admin-tab-ord", panelId: "admin-panel-orders" },
-    { key: "products", tabId: "admin-tab-prod", panelId: "admin-panel-products" },
-    { key: "media", tabId: "admin-tab-med", panelId: "admin-panel-media" }
+    {
+      key: "dashboard",
+      tabId: "admin-tab-dash",
+      panelId: "admin-panel-dashboard",
+      title: "Sales Dashboard",
+      sub: "Live sales performance, cash collection progress, and recent customer orders.",
+      ctaLabel: "All Transactions →",
+      ctaTarget: "orders"
+    },
+    {
+      key: "inventory",
+      tabId: "admin-tab-inv",
+      panelId: "admin-panel-inventory",
+      title: "Grain Inventory",
+      sub: "Monitor 25 kg & 50 kg sack availability and clear low-stock alerts in real time.",
+      ctaLabel: "Sales Dashboard →",
+      ctaTarget: "dashboard"
+    },
+    {
+      key: "orders",
+      tabId: "admin-tab-ord",
+      panelId: "admin-panel-orders",
+      title: "Orders & Transactions",
+      sub: "Track fulfillment stages and settle Cash on Pickup or Cash on Delivery (COD) payments.",
+      ctaLabel: "Sales Dashboard →",
+      ctaTarget: "dashboard"
+    },
+    {
+      key: "products",
+      tabId: "admin-tab-prod",
+      panelId: "admin-panel-products",
+      title: "Product Catalog",
+      sub: "Adjust per-kilogram pricing, paired dishes, and water ratios synced across the storefront.",
+      ctaLabel: "Inventory Stock →",
+      ctaTarget: "inventory"
+    },
+    {
+      key: "media",
+      tabId: "admin-tab-med",
+      panelId: "admin-panel-media",
+      title: "Media Library",
+      sub: "Upload live imagery or clips into any site media slot and track production status.",
+      ctaLabel: "Sales Dashboard →",
+      ctaTarget: "dashboard"
+    }
   ];
 
   let adminState = {
@@ -27,8 +67,17 @@
     return "₱" + Math.round(Number(amount || 0)).toLocaleString("en-PH");
   }
 
+  function getStatusBadgeClass(status) {
+    if (status === "Delivered") return "status-pill-done";
+    if (status === "Out for delivery") return "status-pill-transit";
+    if (status === "Milled and packed") return "status-pill-packed";
+    return "status-pill-new";
+  }
+
   function switchAdminTab(tabKey, moveFocus) {
+    let selectedEntry = TAB_MAP[0];
     let selectedTabEl = null;
+
     for (let i = 0; i < TAB_MAP.length; i++) {
       const entry = TAB_MAP[i];
       const isSelected = entry.key === tabKey;
@@ -40,6 +89,7 @@
         tabEl.setAttribute("aria-selected", isSelected ? "true" : "false");
         tabEl.setAttribute("tabindex", isSelected ? "0" : "-1");
         if (isSelected) {
+          selectedEntry = entry;
           selectedTabEl = tabEl;
           if (moveFocus) tabEl.focus();
         }
@@ -54,7 +104,20 @@
       }
     }
 
-    if (selectedTabEl && typeof selectedTabEl.scrollIntoView === "function") {
+    const titleEl = document.getElementById("admin-active-title");
+    const subEl = document.getElementById("admin-active-sub");
+    const ctaBtn = document.getElementById("admin-topbar-cta");
+    if (titleEl) titleEl.textContent = selectedEntry.title;
+    if (subEl) subEl.textContent = selectedEntry.sub;
+    if (ctaBtn) {
+      ctaBtn.textContent = selectedEntry.ctaLabel;
+      ctaBtn.onclick = function () {
+        if (typeof global.playClick === "function") global.playClick();
+        switchAdminTab(selectedEntry.ctaTarget);
+      };
+    }
+
+    if (selectedTabEl && window.innerWidth <= 960 && typeof selectedTabEl.scrollIntoView === "function") {
       try {
         selectedTabEl.scrollIntoView({ block: "nearest", inline: "nearest", container: "nearest" });
       } catch (e) {
@@ -68,98 +131,137 @@
     }
   }
 
-  /* SALES DASHBOARD CHARTS (Responsive Pure-SVG + Accessible Semantics) */
+  /* SALES REVENUE BY VARIETY LEADERBOARD (Ranked + % Share + Stock Risk Context) */
   function renderVarietyRevenueChart(metrics) {
     const host = document.getElementById("admin-chart-variety");
+    const topBadge = document.getElementById("dash-top-variety-badge");
+    const insightEl = document.getElementById("dash-revenue-insight");
     if (!host || !metrics || !Array.isArray(metrics.byVariety)) return;
 
     const rows = metrics.byVariety;
+    const totalRev = Math.max(1, Number(metrics.totalRevenue || 0));
     const maxRev = Math.max(1, rows.reduce(function (m, r) { return Math.max(m, Number(r.revenue || 0)); }, 0));
 
-    let html = '<div class="chart-bars-list" role="list" aria-label="Sales revenue by rice variety">';
+    if (topBadge && rows.length > 0) {
+      const topShare = Math.round((Number(rows[0].revenue || 0) / totalRev) * 100);
+      topBadge.textContent = "#1 Leader · " + topShare + "% share";
+    }
+
+    let html = '<div class="variety-leader-list" role="list" aria-label="Sales revenue by rice variety">';
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
       const rev = Number(r.revenue || 0);
       const sacks = Number(r.sacks || 0);
-      const pct = rev > 0 ? Math.max(6, Math.round((rev / maxRev) * 100)) : 0;
-      const barTone = i === 0 ? "chart-bar-primary" : (i % 2 === 1 ? "chart-bar-sage" : "chart-bar-gold");
+      const stock = Number(r.stock || 0);
+      const sharePct = metrics.totalRevenue > 0 ? Math.round((rev / totalRev) * 100) : 0;
+      const barPct = rev > 0 ? Math.max(7, Math.round((rev / maxRev) * 100)) : 0;
+      const isLeader = i === 0 && rev > 0;
+      const isLowStock = stock < 20;
+      const barTone = isLeader ? "chart-bar-primary" : (i === 1 ? "chart-bar-sage" : "chart-bar-gold");
+
       html +=
-        '<div class="chart-bar-row" role="listitem">' +
-          '<div class="chart-bar-meta">' +
-            '<span class="chart-bar-name">' + escapeHtml(r.name) + '</span>' +
-            '<span class="chart-bar-val tabular-nums"><strong>' + fmtPeso(rev) + '</strong> · ' + sacks + ' ' + (sacks === 1 ? 'sack' : 'sacks') + '</span>' +
+        '<div class="variety-leader-row' + (isLeader ? ' is-leader' : '') + '" role="listitem">' +
+          '<div class="variety-leader-top">' +
+            '<div class="variety-leader-id">' +
+              '<span class="rank-chip' + (isLeader ? ' rank-chip-top' : '') + ' tabular-nums">#' + (i + 1) + '</span>' +
+              '<span class="variety-leader-name">' + escapeHtml(r.name) + '</span>' +
+              (isLowStock ? '<span class="mini-stock-flag tabular-nums" title="' + stock + ' sacks remaining">' + stock + ' left</span>' : '') +
+            '</div>' +
+            '<div class="variety-leader-nums tabular-nums">' +
+              '<strong>' + fmtPeso(rev) + '</strong>' +
+              '<span class="share-pct">' + sharePct + '%</span>' +
+            '</div>' +
           '</div>' +
-          '<div class="chart-bar-track" aria-hidden="true">' +
-            '<div class="chart-bar-fill ' + barTone + '" style="width:' + pct + '%"></div>' +
+          '<div class="variety-leader-bar-row">' +
+            '<div class="chart-bar-track chart-bar-track-compact" aria-hidden="true">' +
+              '<div class="chart-bar-fill ' + barTone + '" style="width:' + barPct + '%"></div>' +
+            '</div>' +
+            '<span class="variety-sack-count tabular-nums">' + sacks + ' ' + (sacks === 1 ? 'sack' : 'sacks') + '</span>' +
           '</div>' +
         '</div>';
     }
     html += '</div>';
     host.innerHTML = html;
+
+    if (insightEl) {
+      const bySize = metrics.bySackSize || { "25": { revenue: 0 }, "50": { revenue: 0 } };
+      const r50 = Number((bySize["50"] && bySize["50"].revenue) || 0);
+      const pct50Rev = metrics.totalRevenue > 0 ? Math.round((r50 / totalRev) * 100) : 0;
+      const leaderName = rows[0] ? rows[0].name : "Catalog";
+      const lowTxt = Number(metrics.lowStockCount || 0) > 0
+        ? (metrics.lowStockCount + " varieties below 20 sacks")
+        : "all varieties well stocked";
+      insightEl.innerHTML =
+        '<span class="insight-kicker">Key Insight</span>' +
+        '<span class="insight-text"><strong>50 kg bulk cavans</strong> drive <strong>' + pct50Rev + '%</strong> of revenue &middot; <strong>' + escapeHtml(leaderName) + '</strong> leads sales &middot; ' + escapeHtml(lowTxt) + '.</span>';
+    }
   }
 
+  /* COMPACT FULFILLMENT PIPELINE + 25 KG / 50 KG REVENUE SHARE */
   function renderBreakdownCharts(metrics) {
     const host = document.getElementById("admin-chart-breakdown");
     if (!host || !metrics) return;
 
     const statuses = [
-      { key: "Order placed", label: "Order placed", cls: "pill-dot-gold" },
-      { key: "Milled and packed", label: "Milled & packed", cls: "pill-dot-sage" },
-      { key: "Out for delivery", label: "Out for delivery", cls: "pill-dot-deep" },
+      { key: "Order placed", label: "Placed", cls: "pill-dot-gold" },
+      { key: "Milled and packed", label: "Packed", cls: "pill-dot-sage" },
+      { key: "Out for delivery", label: "Delivery", cls: "pill-dot-deep" },
       { key: "Delivered", label: "Delivered", cls: "pill-dot-done" }
     ];
     const totalOrders = Math.max(1, Number(metrics.totalOrders || 0));
     const byStatus = metrics.byStatus || {};
 
-    let statusHtml = '<div class="chart-subsection"><h3 class="chart-sub-label">Fulfillment Pipeline</h3><div class="pipeline-grid">';
+    let pipeHtml = '<div class="pipeline-row-4" role="list" aria-label="Order fulfillment stages">';
     for (let i = 0; i < statuses.length; i++) {
       const st = statuses[i];
       const cnt = Number(byStatus[st.key] || 0);
       const pct = Math.round((cnt / totalOrders) * 100);
-      statusHtml +=
-        '<div class="pipeline-item">' +
-          '<div class="pipeline-top">' +
+      pipeHtml +=
+        '<div class="pipeline-tile" role="listitem">' +
+          '<div class="pipeline-tile-top">' +
             '<span class="pipeline-name"><span class="pipeline-dot ' + st.cls + '" aria-hidden="true"></span>' + escapeHtml(st.label) + '</span>' +
             '<strong class="tabular-nums">' + cnt + '</strong>' +
           '</div>' +
-          '<div class="chart-bar-track chart-bar-track-sm" aria-hidden="true">' +
-            '<div class="chart-bar-fill chart-bar-primary" style="width:' + (cnt > 0 ? Math.max(8, pct) : 0) + '%"></div>' +
+          '<div class="chart-bar-track chart-bar-track-xs" aria-hidden="true">' +
+            '<div class="chart-bar-fill chart-bar-primary" style="width:' + (cnt > 0 ? Math.max(10, pct) : 0) + '%"></div>' +
           '</div>' +
         '</div>';
     }
-    statusHtml += '</div></div>';
+    pipeHtml += '</div>';
 
     const bySize = metrics.bySackSize || { "25": { sacks: 0, revenue: 0 }, "50": { sacks: 0, revenue: 0 } };
     const s25 = Number((bySize["25"] && bySize["25"].sacks) || 0);
     const s50 = Number((bySize["50"] && bySize["50"].sacks) || 0);
     const r25 = Number((bySize["25"] && bySize["25"].revenue) || 0);
     const r50 = Number((bySize["50"] && bySize["50"].revenue) || 0);
-    const sTot = Math.max(1, s25 + s50);
-    const pct25 = Math.round((s25 / sTot) * 100);
-    const pct50 = (s25 + s50) > 0 ? (100 - pct25) : 0;
+    const rTot = Math.max(1, r25 + r50);
+    const pct25 = Math.round((r25 / rTot) * 100);
+    const pct50 = (r25 + r50) > 0 ? (100 - pct25) : 0;
 
     const byFul = metrics.byFulfillment || {};
     const pickupCnt = Number(byFul["Cash on Pickup"] || 0);
     const codCnt = Number(byFul["Cash on Delivery"] || 0);
 
     const mixHtml =
-      '<div class="chart-subsection">' +
-        '<h3 class="chart-sub-label">25 kg Standard vs. 50 kg Cavan Split</h3>' +
-        '<div class="stacked-bar-track" role="img" aria-label="' + pct25 + ' percent 25 kg sacks and ' + pct50 + ' percent 50 kg cavans">' +
+      '<div class="mix-compact-block">' +
+        '<div class="mix-compact-top">' +
+          '<span class="chart-sub-label">25 kg vs. 50 kg Revenue Split</span>' +
+          '<div class="fulfillment-mini-tags tabular-nums">' +
+            '<span class="mini-tag-green">Pickup: ' + pickupCnt + '</span>' +
+            '<span class="mini-tag-gold">COD: ' + codCnt + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="stacked-bar-track stacked-bar-compact" role="img" aria-label="' + pct25 + ' percent revenue from 25 kg sacks and ' + pct50 + ' percent from 50 kg cavans">' +
           '<div class="stacked-seg stacked-seg-25" style="width:' + pct25 + '%"></div>' +
           '<div class="stacked-seg stacked-seg-50" style="width:' + pct50 + '%"></div>' +
         '</div>' +
-        '<div class="stacked-legend tabular-nums">' +
-          '<span><i class="legend-swatch swatch-25" aria-hidden="true"></i><strong>25 kg:</strong> ' + s25 + ' sacks (' + fmtPeso(r25) + ')</span>' +
-          '<span><i class="legend-swatch swatch-50" aria-hidden="true"></i><strong>50 kg:</strong> ' + s50 + ' cavans (' + fmtPeso(r50) + ')</span>' +
-        '</div>' +
-        '<div class="fulfillment-split-row tabular-nums">' +
-          '<span class="tag">Cash on Pickup: ' + pickupCnt + '</span>' +
-          '<span class="tag tag-gold">Cash on Delivery (COD): ' + codCnt + '</span>' +
+        '<div class="stacked-legend stacked-legend-compact tabular-nums">' +
+          '<span><i class="legend-swatch swatch-25" aria-hidden="true"></i><strong>25 kg:</strong> ' + fmtPeso(r25) + ' (' + pct25 + '% · ' + s25 + ' sacks)</span>' +
+          '<span><i class="legend-swatch swatch-50" aria-hidden="true"></i><strong>50 kg:</strong> ' + fmtPeso(r50) + ' (' + pct50 + '% · ' + s50 + ' cavans)</span>' +
         '</div>' +
       '</div>';
 
-    host.innerHTML = statusHtml + mixHtml;
+    host.innerHTML = pipeHtml + mixHtml;
   }
 
   function renderDashboard(store, metrics) {
@@ -170,27 +272,64 @@
       if (el) el.textContent = txt;
     };
 
-    setEl("kpi-total-revenue", fmtPeso(metrics.totalRevenue));
-    setEl("kpi-revenue-split", fmtPeso(metrics.collectedRevenue) + " paid · " + fmtPeso(metrics.pendingRevenue) + " pending COD/pickup");
-    setEl("kpi-total-orders", String(metrics.totalOrders));
-    setEl("kpi-orders-split", metrics.deliveredOrders + " delivered · " + metrics.activeOrders + " in progress");
-    setEl("kpi-total-sacks", metrics.totalSacksSold + " sacks");
-    setEl("kpi-total-kg", Number(metrics.totalKgSold || 0).toLocaleString("en-PH") + " kg milled total");
-    setEl("kpi-low-stock", metrics.lowStockCount + " low");
-    setEl("kpi-out-stock", metrics.outOfStockCount + " out of stock (< 20 threshold)");
-    setEl("admin-low-count", String(metrics.lowStockCount));
+    const totalRev = Number(metrics.totalRevenue || 0);
+    const collectedRev = Number(metrics.collectedRevenue || 0);
+    const collectionPct = totalRev > 0 ? Math.round((collectedRev / totalRev) * 100) : 0;
+    const totalOrders = Number(metrics.totalOrders || 0);
+    const avgOrderVal = totalOrders > 0 ? Math.round(totalRev / totalOrders) : 0;
+    const bySize = metrics.bySackSize || { "25": { sacks: 0 }, "50": { sacks: 0 } };
+    const s25 = Number((bySize["25"] && bySize["25"].sacks) || 0);
+    const s50 = Number((bySize["50"] && bySize["50"].sacks) || 0);
+    const lowCount = Number(metrics.lowStockCount || 0);
+
+    setEl("kpi-total-revenue", fmtPeso(totalRev));
+    setEl("kpi-collection-pct", collectionPct + "% paid");
+    const colBar = document.getElementById("kpi-collection-bar");
+    if (colBar) colBar.style.width = collectionPct + "%";
+    setEl("kpi-revenue-split", fmtPeso(collectedRev) + " collected · " + fmtPeso(metrics.pendingRevenue) + " pending COD/pickup");
+
+    setEl("kpi-total-orders", String(totalOrders));
+    setEl("kpi-avg-order", "Avg " + fmtPeso(avgOrderVal));
+    const ordSplit = document.getElementById("kpi-orders-split");
+    if (ordSplit) {
+      ordSplit.innerHTML =
+        '<span class="kpi-dot-stat stat-good">' + Number(metrics.deliveredOrders || 0) + ' delivered</span>' +
+        '<span class="kpi-dot-stat stat-active">' + Number(metrics.activeOrders || 0) + ' in progress</span>';
+    }
+
+    setEl("kpi-total-sacks", Number(metrics.totalSacksSold || 0) + " sacks");
+    setEl("kpi-total-kg", Number(metrics.totalKgSold || 0).toLocaleString("en-PH") + " kg");
+    setEl("kpi-sack-split-sub", s25 + "× 25 kg · " + s50 + "× 50 kg cavans");
+
+    setEl("kpi-low-stock", lowCount + " low");
+    setEl("kpi-out-stock", Number(metrics.outOfStockCount || 0) + " out of stock (< 20 threshold)");
 
     const kpiLow = document.getElementById("kpi-low-stock");
-    if (kpiLow) kpiLow.classList.toggle("kpi-warn", Number(metrics.lowStockCount) > 0);
+    if (kpiLow) kpiLow.classList.toggle("kpi-warn", lowCount > 0);
+    const kpiAlertCard = document.getElementById("kpi-alert-card");
+    if (kpiAlertCard) kpiAlertCard.classList.toggle("has-alert", lowCount > 0);
+    const kpiAlertPill = document.getElementById("kpi-alert-pill");
+    if (kpiAlertPill) {
+      kpiAlertPill.className = "kpi-chip " + (lowCount > 0 ? "kpi-chip-warn" : "kpi-chip-good");
+      kpiAlertPill.textContent = lowCount > 0 ? "Restock →" : "Healthy";
+    }
 
-    const lowBanner = document.getElementById("admin-low-stock-alert");
+    const navLowBadge = document.getElementById("admin-low-count");
+    if (navLowBadge) {
+      navLowBadge.textContent = lowCount + " low";
+      navLowBadge.classList.toggle("is-warn", lowCount > 0);
+    }
+
+    const lowCard = document.getElementById("admin-low-stock-alert");
+    const lowHeading = document.getElementById("sidebar-alert-heading");
     const lowSum = document.getElementById("admin-low-stock-summary");
-    if (lowBanner && lowSum) {
+    if (lowCard && lowSum) {
       const items = metrics.lowStockItems || [];
-      lowBanner.hidden = items.length === 0;
-      lowSum.textContent = items.map(function (r) {
-        return r.name + " (" + r.stock + " left)";
-      }).join(", ");
+      lowCard.classList.toggle("is-healthy", items.length === 0);
+      if (lowHeading) lowHeading.textContent = items.length > 0 ? "Low-Stock Watch" : "Inventory Healthy";
+      lowSum.textContent = items.length > 0
+        ? items.map(function (r) { return r.name + " (" + r.stock + " left)"; }).join(" · ")
+        : "All 6 varieties are stocked above the 20-sack threshold.";
     }
 
     renderVarietyRevenueChart(metrics);
@@ -201,10 +340,10 @@
       const top5 = store.orders.slice(0, 5);
       if (top5.length === 0 && typeof global.renderEmptyStateMarkup === "function") {
         recentBody.innerHTML =
-          '<tr><td colspan="6" class="empty-state-table-cell">' +
+          '<tr><td colspan="5" class="empty-state-table-cell">' +
             global.renderEmptyStateMarkup({
               title: "No transactions recorded yet",
-              message: "Customer pickup and Cash on Delivery orders will populate this sales ledger automatically.",
+              message: "Customer pickup and Cash on Delivery orders will populate here automatically.",
               ctaLabel: "Open Shop",
               ctaHref: "shop.php"
             }) +
@@ -212,14 +351,26 @@
       } else {
         recentBody.innerHTML = top5.map(function (ord) {
           const isPaid = ord.paymentStatus === "Paid";
+          const isCod = ord.fulfillmentMethod === "Cash on Delivery";
+          const jsOrderId = String(ord.id || "").replace(/'/g, "\\'");
+          const shortDate = String(ord.createdAt || "").slice(5);
           return (
             '<tr>' +
-              '<td><a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" class="admin-order-link">' + escapeHtml(ord.id) + '</a><div class="text-xs text-muted">' + escapeHtml(ord.transactionRef || '') + '</div></td>' +
-              '<td><strong>' + escapeHtml(ord.customerName || 'Walk-in Customer') + '</strong><div class="text-xs text-muted">' + escapeHtml(ord.createdAt || '') + '</div></td>' +
-              '<td>' + escapeHtml(ord.fulfillmentMethod || 'Cash on Pickup') + '</td>' +
-              '<td><strong>' + escapeHtml(ord.total) + '</strong></td>' +
-              '<td><span class="payment-badge ' + (isPaid ? 'payment-badge-paid' : 'payment-badge-pending') + '">' + escapeHtml(ord.paymentStatus || 'Pending') + '</span></td>' +
-              '<td>' + escapeHtml(ord.status) + '</td>' +
+              '<td>' +
+                '<a href="confirmation.php?order=' + encodeURIComponent(ord.id) + '" class="admin-order-link">' + escapeHtml(ord.id) + '</a>' +
+                '<div class="tx-sub-meta tabular-nums">' + escapeHtml(shortDate) + '</div>' +
+              '</td>' +
+              '<td>' +
+                '<strong class="tx-cust-name">' + escapeHtml(ord.customerName || 'Walk-in') + '</strong>' +
+                '<div class="tx-sub-meta">' + (isCod ? 'COD' : 'Pickup') + ' · ' + Number(ord.totalSacks || 1) + ' ' + (Number(ord.totalSacks || 1) === 1 ? 'sack' : 'sacks') + '</div>' +
+              '</td>' +
+              '<td class="tabular-nums"><strong>' + escapeHtml(ord.total) + '</strong></td>' +
+              '<td>' +
+                '<button type="button" class="payment-toggle-btn payment-toggle-compact ' + (isPaid ? 'payment-badge-paid' : 'payment-badge-pending') + '" onclick="playClick(); toggleAdminPaymentStatus(\'' + jsOrderId + '\')" aria-label="Toggle payment status for ' + escapeHtml(ord.id) + '">' +
+                  (isPaid ? 'Paid ✓' : 'Pending') +
+                '</button>' +
+              '</td>' +
+              '<td><span class="status-pill ' + getStatusBadgeClass(ord.status) + '">' + escapeHtml(ord.status) + '</span></td>' +
             '</tr>'
           );
         }).join("");
@@ -568,18 +719,26 @@
       });
   }
 
+  function syncSidebarOrientation() {
+    const tablist = document.getElementById("admin-tablist");
+    if (!tablist) return;
+    tablist.setAttribute("aria-orientation", window.innerWidth <= 960 ? "horizontal" : "vertical");
+  }
+
   function mountAdminPage() {
     const boot = global.RICEMILL_DATA && global.RICEMILL_DATA.admin;
     if (boot) {
       renderAllAdmin(boot);
     }
 
+    syncSidebarOrientation();
     const tablist = document.getElementById("admin-tablist");
     if (tablist && global.RiceMotion) {
       global.RiceMotion.updateGlideTrack(tablist, false);
     }
     if (tablist && !tablist.dataset.kbBound) {
       tablist.dataset.kbBound = "1";
+      window.addEventListener("resize", syncSidebarOrientation, { passive: true });
       tablist.addEventListener("keydown", function (e) {
         const currentIdx = TAB_MAP.findIndex(function (entry) {
           return document.activeElement && document.activeElement.id === entry.tabId;
@@ -587,8 +746,8 @@
         if (currentIdx === -1) return;
 
         let nextIdx = -1;
-        if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % TAB_MAP.length;
-        else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + TAB_MAP.length) % TAB_MAP.length;
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") nextIdx = (currentIdx + 1) % TAB_MAP.length;
+        else if (e.key === "ArrowUp" || e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + TAB_MAP.length) % TAB_MAP.length;
         else if (e.key === "Home") nextIdx = 0;
         else if (e.key === "End") nextIdx = TAB_MAP.length - 1;
 

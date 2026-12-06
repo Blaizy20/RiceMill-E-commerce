@@ -180,6 +180,7 @@
     const pageName = data.page || "home";
     const wasMounted = currentMountedPage !== null;
     currentMountedPage = pageName;
+    document.body.setAttribute("data-page", pageName);
     updateActiveNav(pageName, wasMounted);
 
     if (data.cart && typeof global.renderCartDrawer === "function") {
